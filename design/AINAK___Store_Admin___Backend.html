@@ -1,0 +1,617 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AINAK — Store Admin &amp; Inventory Backend</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="ed235cde17f067e6===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#7A5628',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#FFEEDE',
+        'on-primary-container': '#2A1700',
+        'secondary': '#55442F',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#F0E0D1',
+        'on-secondary-container': '#261908',
+        'accent': '#D9922B',
+        'on-accent': '#1C1104',
+        'surface': '#FAF6EE',
+        'on-surface': '#2B1B12',
+        'surface-container-low': '#F3EADA',
+        'surface-container': '#EBE0CC',
+        'surface-container-high': '#E0D1B8',
+        'on-surface-variant': '#605044',
+        'outline': '#8C7B6B',
+        'outline-variant': '#D3C4B6',
+        'success': '#2E6F40',
+        'on-success': '#FFFFFF',
+        'warning': '#A16207',
+        'on-warning': '#FFFFFF',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '4px',
+        'DEFAULT': '0px',
+        'md': '8px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section-sm': '48px',
+        'section-lg': '80px',
+        'page-margin': '40px',
+      },
+      fontFamily: {
+        'display': ['"Instrument Serif"', 'sans-serif'],
+        'headline': ['"Cormorant Garamond"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-xl': ['72px', { lineHeight: '76px', letterSpacing: '-1.2px', fontWeight: '400' }],
+        'display-xl-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '400' }],
+        'display-lg': ['56px', { lineHeight: '62px', letterSpacing: '-0.8px', fontWeight: '400' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.4px', fontWeight: '400' }],
+        'headline-lg': ['40px', { lineHeight: '46px', letterSpacing: '-0.4px', fontWeight: '400' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.2px', fontWeight: '400' }],
+        'headline-md': ['28px', { lineHeight: '34px', letterSpacing: '-0.1px', fontWeight: '500' }],
+        'headline-sm': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-lg': ['20px', { lineHeight: '30px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.4px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '1.4px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '280ms',
+        'surface-exit': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-screen flex flex-col lg:flex-row bg-surface text-on-surface">
+
+    <!-- Persistent Studio Admin Sidebar -->
+    <aside class="lg:w-64 lg:min-h-screen bg-surface-container-low border-b lg:border-b-0 lg:border-r border-outline-variant flex flex-col justify-between p-gutter-lg shrink-0">
+      <div class="flex flex-col gap-gutter-xl">
+        <!-- Brand Anchor -->
+        <div class="pb-gutter-md border-b border-outline-variant">
+          <span class="font-display text-headline-lg-mobile md:text-headline-lg text-on-surface block leading-none" data-design-text-token="headline-lg">AINAK</span>
+          <span class="font-label text-label-sm uppercase text-primary block mt-gutter-xs" data-design-text-token="label-sm">Atelier Backend · Vidisha</span>
+        </div>
+
+        <!-- Primary Admin Navigation -->
+        <nav aria-label="Admin sections" class="flex flex-row lg:flex-col gap-gutter-xs overflow-x-auto">
+          <button type="button" onclick="switchTab(&#39;overview&#39;, this)" class="admin-nav-btn flex items-center gap-gutter-sm px-gutter-md py-2.5 rounded-full bg-primary text-on-primary text-left transition-colors duration-state-change" aria-current="page">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">dashboard</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Overview</span>
+          </button>
+
+          <button type="button" onclick="switchTab(&#39;appointments&#39;, this)" class="admin-nav-btn flex items-center gap-gutter-sm px-gutter-md py-2.5 rounded-full text-on-surface hover:bg-surface-container text-left transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">visibility</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Eye-Test Queue</span>
+          </button>
+
+          <button type="button" onclick="switchTab(&#39;inventory&#39;, this)" class="admin-nav-btn flex items-center gap-gutter-sm px-gutter-md py-2.5 rounded-full text-on-surface hover:bg-surface-container text-left transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">eyeglasses</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Frame Inventory</span>
+          </button>
+
+          <button type="button" onclick="switchTab(&#39;inquiries&#39;, this)" class="admin-nav-btn flex items-center gap-gutter-sm px-gutter-md py-2.5 rounded-full text-on-surface hover:bg-surface-container text-left transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-title-md" aria-hidden="true">chat</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">WhatsApp Leads</span>
+          </button>
+        </nav>
+      </div>
+
+      <!-- Studio Status Footer -->
+      <div class="hidden lg:flex flex-col gap-gutter-xs pt-gutter-lg border-t border-outline-variant">
+        <div class="flex items-center gap-gutter-xs">
+          <span class="w-2 h-2 rounded-full bg-success inline-block" aria-hidden="true"></span>
+          <span class="font-label text-label-sm uppercase text-on-surface" data-design-text-token="label-sm">Gandhi Chowk Open</span>
+        </div>
+        <span class="font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">10:00 AM – 9:30 PM</span>
+        <span class="font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">+91 74893 45636</span>
+      </div>
+    </aside>
+
+    <!-- Main Admin Workspace -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Bar -->
+      <header class="bg-surface border-b border-outline-variant px-gutter-md md:px-page-margin py-gutter-lg">
+        <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+          <div>
+            <span class="font-label text-label-sm uppercase text-primary block mb-gutter-xs" data-design-text-token="label-sm">Laxmi Complex · Studio Operations</span>
+            <h1 id="page-heading" class="font-display text-headline-lg-mobile md:text-headline-lg text-on-surface" data-design-text-token="headline-lg">Studio Overview</h1>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-gutter-sm">
+            <!-- COMPONENT: button-secondary -->
+            <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" onclick="document.getElementById(&#39;walkin-modal&#39;).showModal()" class="inline-flex items-center justify-center rounded-full border border-outline bg-transparent text-on-surface px-gutter-lg py-2.5 transition-colors duration-state-change hover:bg-surface-container-low">
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Add Walk-In Test</span>
+            </button>
+
+            <!-- COMPONENT: button-primary -->
+            <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" onclick="document.getElementById(&#39;add-frame-modal&#39;).showModal()" class="inline-flex items-center justify-center gap-gutter-xs rounded-full bg-primary text-on-primary px-gutter-lg py-2.5 transition-colors duration-state-change hover:bg-secondary">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">add</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Add New Frame</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main class="flex-1 p-gutter-md md:p-page-margin flex flex-col gap-gutter-xl max-w-7xl w-full">
+
+        <!-- Glanceable Top Metrics (3 focused hairline cards) -->
+        <section aria-label="Today&#39;s studio metrics" class="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
+          <article class="bg-surface-container-low border border-outline-variant p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+            <span class="font-label text-label-sm uppercase text-on-surface-variant" data-design-text-token="label-sm">Today&#39;s Eye Tests</span>
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span id="metric-appointments" class="font-display text-headline-lg-mobile md:text-headline-lg text-on-surface tabular-nums" data-design-text-token="headline-lg">4</span>
+              <span class="font-body text-body-sm text-success" data-design-text-token="body-sm">Digital Refraction</span>
+            </div>
+          </article>
+
+          <article class="bg-surface-container-low border border-outline-variant p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+            <span class="font-label text-label-sm uppercase text-on-surface-variant" data-design-text-token="label-sm">Curated Stock Count</span>
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span id="metric-stock" class="font-display text-headline-lg-mobile md:text-headline-lg text-on-surface tabular-nums" data-design-text-token="headline-lg">34</span>
+              <span class="inline-flex items-center rounded-full bg-warning text-on-warning px-2.5 py-0.5 font-label text-label-sm uppercase" data-design-text-token="label-sm">2 Low Stock</span>
+            </div>
+          </article>
+
+          <article class="bg-surface-container-low border border-outline-variant p-gutter-lg flex flex-col justify-between gap-gutter-sm">
+            <span class="font-label text-label-sm uppercase text-on-surface-variant" data-design-text-token="label-sm">WhatsApp Concierge</span>
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span class="font-display text-headline-lg-mobile md:text-headline-lg text-on-surface tabular-nums" data-design-text-token="headline-lg">12</span>
+              <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">3 Awaiting Reply</span>
+            </div>
+          </article>
+        </section>
+
+        <!-- Panel 1: Eye-Test Appointments Queue -->
+        <section id="panel-appointments" class="admin-panel bg-surface border border-outline-variant">
+          <div class="flex flex-wrap items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md border-b border-outline-variant bg-surface-container-low">
+            <div>
+              <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Eye-Test Queue — Today</h2>
+              <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Click any status pill to advance patron from Pending to Checked In or Completed.</p>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-outline-variant bg-surface">
+                  <th class="py-3 px-gutter-lg font-label text-label-sm uppercase text-on-surface-variant" data-design-text-token="label-sm">Slot</th>
+                  <th class="py-3 px-gutter-lg font-label text-label-sm uppercase text-on-surface-variant" data-design-text-token="label-sm">Patron</th>
+                  <th class="py-3 px-gutter-lg font-label text-label-sm uppercase text-on-surface-variant" data-design-text-token="label-sm">Service</th>
+                  <th class="py-3 px-gutter-lg font-label text-label-sm uppercase text-on-surface-variant" data-design-text-token="label-sm">Phone</th>
+                  <th class="py-3 px-gutter-lg font-label text-label-sm uppercase text-on-surface-variant text-right" data-design-text-token="label-sm">Status</th>
+                </tr>
+              </thead>
+              <tbody id="appointments-tbody" class="divide-y divide-outline-variant">
+                <tr class="hover:bg-surface-container-low/60">
+                  <td class="py-3.5 px-gutter-lg font-body text-body-sm text-on-surface tabular-nums" data-design-text-token="body-sm">11:30 AM</td>
+                  <td class="py-3.5 px-gutter-lg font-body text-body-md text-on-surface" data-design-text-token="body-md">Aarav Sharma</td>
+                  <td class="py-3.5 px-gutter-lg font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Digital Refraction</td>
+                  <td class="py-3.5 px-gutter-lg font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">+91 98261 44120</td>
+                  <td class="py-3.5 px-gutter-lg text-right">
+                    <button type="button" onclick="cycleStatus(this)" class="inline-flex items-center rounded-full bg-success text-on-success px-3 py-1 font-label text-label-sm uppercase">Completed</button>
+                  </td>
+                </tr>
+                <tr class="hover:bg-surface-container-low/60">
+                  <td class="py-3.5 px-gutter-lg font-body text-body-sm text-on-surface tabular-nums" data-design-text-token="body-sm">2:30 PM</td>
+                  <td class="py-3.5 px-gutter-lg font-body text-body-md text-on-surface" data-design-text-token="body-md">Priya Raghuwanshi</td>
+                  <td class="py-3.5 px-gutter-lg font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Contact Lens Fitting</td>
+                  <td class="py-3.5 px-gutter-lg font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">+91 94250 88219</td>
+                  <td class="py-3.5 px-gutter-lg text-right">
+                    <button type="button" onclick="cycleStatus(this)" class="inline-flex items-center rounded-full bg-primary text-on-primary px-3 py-1 font-label text-label-sm uppercase">Checked In</button>
+                  </td>
+                </tr>
+                <tr class="hover:bg-surface-container-low/60">
+                  <td class="py-3.5 px-gutter-lg font-body text-body-sm text-on-surface tabular-nums" data-design-text-token="body-sm">5:00 PM</td>
+                  <td class="py-3.5 px-gutter-lg font-body text-body-md text-on-surface" data-design-text-token="body-md">Dr. Vivek Jain</td>
+                  <td class="py-3.5 px-gutter-lg font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Progressive Lens Trial</td>
+                  <td class="py-3.5 px-gutter-lg font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">+91 98932 10544</td>
+                  <td class="py-3.5 px-gutter-lg text-right">
+                    <button type="button" onclick="cycleStatus(this)" class="inline-flex items-center rounded-full border border-outline-variant bg-surface-container text-on-surface px-3 py-1 font-label text-label-sm uppercase">Pending</button>
+                  </td>
+                </tr>
+                <tr class="hover:bg-surface-container-low/60">
+                  <td class="py-3.5 px-gutter-lg font-body text-body-sm text-on-surface tabular-nums" data-design-text-token="body-sm">7:30 PM</td>
+                  <td class="py-3.5 px-gutter-lg font-body text-body-md text-on-surface" data-design-text-token="body-md">Meera Tiwari</td>
+                  <td class="py-3.5 px-gutter-lg font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Digital Refraction</td>
+                  <td class="py-3.5 px-gutter-lg font-body text-body-sm text-on-surface-variant tabular-nums" data-design-text-token="body-sm">+91 75660 39812</td>
+                  <td class="py-3.5 px-gutter-lg text-right">
+                    <button type="button" onclick="cycleStatus(this)" class="inline-flex items-center rounded-full border border-outline-variant bg-surface-container text-on-surface px-3 py-1 font-label text-label-sm uppercase">Pending</button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Panel 2: Frame Inventory Table -->
+        <section id="panel-inventory" class="admin-panel bg-surface border border-outline-variant">
+          <div class="flex flex-wrap items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md border-b border-outline-variant bg-surface-container-low">
+            <div>
+              <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Frame Inventory &amp; Pricing</h2>
+              <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Synced with the AINAK Vidisha storefront catalog.</p>
+            </div>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-outline-variant bg-surface">
+                  <th class="py-3 px-gutter-lg font-label text-label-sm uppercase text-on-surface-variant" data-design-text-token="label-sm">Frame</th>
+                  <th class="py-3 px-gutter-lg font-label text-label-sm uppercase text-on-surface-variant" data-design-text-token="label-sm">Category</th>
+                  <th class="py-3 px-gutter-lg font-label text-label-sm uppercase text-on-surface-variant" data-design-text-token="label-sm">Price</th>
+                  <th class="py-3 px-gutter-lg font-label text-label-sm uppercase text-on-surface-variant" data-design-text-token="label-sm">Stock</th>
+                  <th class="py-3 px-gutter-lg font-label text-label-sm uppercase text-on-surface-variant text-right" data-design-text-token="label-sm">Adjust</th>
+                </tr>
+              </thead>
+              <tbody id="inventory-tbody" class="divide-y divide-outline-variant">
+                <tr class="hover:bg-surface-container-low/60">
+                  <td class="py-3.5 px-gutter-lg">
+                    <span class="font-body text-body-md text-on-surface block" data-design-text-token="body-md">Sanchi Aviator</span>
+                    <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">SKU-101 · Brushed Gold Titanium</span>
+                  </td>
+                  <td class="py-3.5 px-gutter-lg font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Sunglasses · Titanium</td>
+                  <td class="py-3.5 px-gutter-lg font-body text-body-sm text-on-surface tabular-nums" data-design-text-token="body-sm">₹4,290</td>
+                  <td class="py-3.5 px-gutter-lg"><span class="stock-count font-body text-body-sm text-on-surface tabular-nums" data-design-text-token="body-sm">8</span></td>
+                  <td class="py-3.5 px-gutter-lg text-right">
+                    <div class="inline-flex items-center gap-gutter-xs">
+                      <button type="button" onclick="adjustStock(this, -1)" aria-label="Decrease stock" class="w-7 h-7 rounded-full border border-outline-variant text-on-surface hover:bg-surface-container">-</button>
+                      <button type="button" onclick="adjustStock(this, 1)" aria-label="Increase stock" class="w-7 h-7 rounded-full border border-outline-variant text-on-surface hover:bg-surface-container">+</button>
+                    </div>
+                  </td>
+                </tr>
+                <tr class="hover:bg-surface-container-low/60">
+                  <td class="py-3.5 px-gutter-lg">
+                    <span class="font-body text-body-md text-on-surface block" data-design-text-token="body-md">Betwa Round</span>
+                    <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">SKU-102 · Dark Tortoiseshell Acetate</span>
+                  </td>
+                  <td class="py-3.5 px-gutter-lg font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Optical</td>
+                  <td class="py-3.5 px-gutter-lg font-body text-body-sm text-on-surface tabular-nums" data-design-text-token="body-sm">₹3,490</td>
+                  <td class="py-3.5 px-gutter-lg"><span class="stock-count font-body text-body-sm text-warning tabular-nums" data-design-text-token="body-sm">2</span></td>
+                  <td class="py-3.5 px-gutter-lg text-right">
+                    <div class="inline-flex items-center gap-gutter-xs">
+                      <button type="button" onclick="adjustStock(this, -1)" aria-label="Decrease stock" class="w-7 h-7 rounded-full border border-outline-variant text-on-surface hover:bg-surface-container">-</button>
+                      <button type="button" onclick="adjustStock(this, 1)" aria-label="Increase stock" class="w-7 h-7 rounded-full border border-outline-variant text-on-surface hover:bg-surface-container">+</button>
+                    </div>
+                  </td>
+                </tr>
+                <tr class="hover:bg-surface-container-low/60">
+                  <td class="py-3.5 px-gutter-lg">
+                    <span class="font-body text-body-md text-on-surface block" data-design-text-token="body-md">Noor Rimless</span>
+                    <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">SKU-103 · Champagne Titanium</span>
+                  </td>
+                  <td class="py-3.5 px-gutter-lg font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Optical · Titanium</td>
+                  <td class="py-3.5 px-gutter-lg font-body text-body-sm text-on-surface tabular-nums" data-design-text-token="body-sm">₹5,190</td>
+                  <td class="py-3.5 px-gutter-lg"><span class="stock-count font-body text-body-sm text-on-surface tabular-nums" data-design-text-token="body-sm">11</span></td>
+                  <td class="py-3.5 px-gutter-lg text-right">
+                    <div class="inline-flex items-center gap-gutter-xs">
+                      <button type="button" onclick="adjustStock(this, -1)" aria-label="Decrease stock" class="w-7 h-7 rounded-full border border-outline-variant text-on-surface hover:bg-surface-container">-</button>
+                      <button type="button" onclick="adjustStock(this, 1)" aria-label="Increase stock" class="w-7 h-7 rounded-full border border-outline-variant text-on-surface hover:bg-surface-container">+</button>
+                    </div>
+                  </td>
+                </tr>
+                <tr class="hover:bg-surface-container-low/60">
+                  <td class="py-3.5 px-gutter-lg">
+                    <span class="font-body text-body-md text-on-surface block" data-design-text-token="body-md">Neemtal Cat-Eye</span>
+                    <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">SKU-104 · Espresso Acetate</span>
+                  </td>
+                  <td class="py-3.5 px-gutter-lg font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Sunglasses</td>
+                  <td class="py-3.5 px-gutter-lg font-body text-body-sm text-on-surface tabular-nums" data-design-text-token="body-sm">₹3,890</td>
+                  <td class="py-3.5 px-gutter-lg"><span class="stock-count font-body text-body-sm text-warning tabular-nums" data-design-text-token="body-sm">2</span></td>
+                  <td class="py-3.5 px-gutter-lg text-right">
+                    <div class="inline-flex items-center gap-gutter-xs">
+                      <button type="button" onclick="adjustStock(this, -1)" aria-label="Decrease stock" class="w-7 h-7 rounded-full border border-outline-variant text-on-surface hover:bg-surface-container">-</button>
+                      <button type="button" onclick="adjustStock(this, 1)" aria-label="Increase stock" class="w-7 h-7 rounded-full border border-outline-variant text-on-surface hover:bg-surface-container">+</button>
+                    </div>
+                  </td>
+                </tr>
+                <tr class="hover:bg-surface-container-low/60">
+                  <td class="py-3.5 px-gutter-lg">
+                    <span class="font-body text-body-md text-on-surface block" data-design-text-token="body-md">Gandhi Square</span>
+                    <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">SKU-105 · Antique Bronze Titanium</span>
+                  </td>
+                  <td class="py-3.5 px-gutter-lg font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Optical · Titanium</td>
+                  <td class="py-3.5 px-gutter-lg font-body text-body-sm text-on-surface tabular-nums" data-design-text-token="body-sm">₹4,650</td>
+                  <td class="py-3.5 px-gutter-lg"><span class="stock-count font-body text-body-sm text-on-surface tabular-nums" data-design-text-token="body-sm">6</span></td>
+                  <td class="py-3.5 px-gutter-lg text-right">
+                    <div class="inline-flex items-center gap-gutter-xs">
+                      <button type="button" onclick="adjustStock(this, -1)" aria-label="Decrease stock" class="w-7 h-7 rounded-full border border-outline-variant text-on-surface hover:bg-surface-container">-</button>
+                      <button type="button" onclick="adjustStock(this, 1)" aria-label="Increase stock" class="w-7 h-7 rounded-full border border-outline-variant text-on-surface hover:bg-surface-container">+</button>
+                    </div>
+                  </td>
+                </tr>
+                <tr class="hover:bg-surface-container-low/60">
+                  <td class="py-3.5 px-gutter-lg">
+                    <span class="font-body text-body-md text-on-surface block" data-design-text-token="body-md">Udayagiri Panto</span>
+                    <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">SKU-106 · Warm Horn Acetate</span>
+                  </td>
+                  <td class="py-3.5 px-gutter-lg font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Optical · Sun Clip</td>
+                  <td class="py-3.5 px-gutter-lg font-body text-body-sm text-on-surface tabular-nums" data-design-text-token="body-sm">₹3,990</td>
+                  <td class="py-3.5 px-gutter-lg"><span class="stock-count font-body text-body-sm text-on-surface tabular-nums" data-design-text-token="body-sm">5</span></td>
+                  <td class="py-3.5 px-gutter-lg text-right">
+                    <div class="inline-flex items-center gap-gutter-xs">
+                      <button type="button" onclick="adjustStock(this, -1)" aria-label="Decrease stock" class="w-7 h-7 rounded-full border border-outline-variant text-on-surface hover:bg-surface-container">-</button>
+                      <button type="button" onclick="adjustStock(this, 1)" aria-label="Increase stock" class="w-7 h-7 rounded-full border border-outline-variant text-on-surface hover:bg-surface-container">+</button>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Panel 3: WhatsApp Inquiries (shown on Overview & WhatsApp Leads tab) -->
+        <section id="panel-inquiries" class="admin-panel bg-surface border border-outline-variant">
+          <div class="flex flex-wrap items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md border-b border-outline-variant bg-surface-container-low">
+            <div>
+              <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Recent WhatsApp Concierge Leads</h2>
+              <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Direct frame inquiries routed from the storefront.</p>
+            </div>
+          </div>
+
+          <div class="divide-y divide-outline-variant">
+            <div class="flex flex-wrap items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md">
+              <div>
+                <span class="font-body text-body-md text-on-surface block" data-design-text-token="body-md">Rohan Verma · Sanchi Aviator (₹4,290)</span>
+                <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">&#34;Can I try the gold polarized aviator with power lenses today?&#34;</span>
+              </div>
+              <button type="button" onclick="markReplied(this)" class="rounded-full border border-primary px-gutter-md py-1.5 font-label text-label-sm uppercase text-primary hover:bg-primary hover:text-on-primary transition-colors duration-state-change">Mark Replied</button>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-gutter-md px-gutter-lg py-gutter-md">
+              <div>
+                <span class="font-body text-body-md text-on-surface block" data-design-text-token="body-md">Ananya Dubey · Noor Rimless (₹5,190)</span>
+                <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">&#34;Looking for 1.67 high-index Zeiss lenses in Gandhi Chowk.&#34;</span>
+              </div>
+              <button type="button" onclick="markReplied(this)" class="rounded-full border border-primary px-gutter-md py-1.5 font-label text-label-sm uppercase text-primary hover:bg-primary hover:text-on-primary transition-colors duration-state-change">Mark Replied</button>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- COMPONENT: modal-standard (Add New Frame Modal) -->
+  <dialog id="add-frame-modal" data-component-id="modal-standard" data-component-type="modal" data-component-variant="standard" aria-labelledby="add-frame-title" class="bg-surface text-on-surface border border-outline-variant p-gutter-xl max-w-lg w-full backdrop:bg-on-surface/60">
+    <header class="flex items-start justify-between gap-gutter-md pb-gutter-md border-b border-outline-variant mb-gutter-lg">
+      <div>
+        <h2 id="add-frame-title" class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Add Frame to Catalog</h2>
+        <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Publishes immediately to the inventory table.</p>
+      </div>
+      <button type="button" onclick="document.getElementById(&#39;add-frame-modal&#39;).close()" aria-label="Close dialog" class="inline-flex items-center justify-center w-9 h-9 rounded-full border border-outline-variant text-on-surface hover:bg-surface-container-low">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+      </button>
+    </header>
+
+    <form onsubmit="addFrameRow(event)" class="flex flex-col gap-gutter-md">
+      <div>
+        <label for="new-frame-name" class="font-label text-label-sm uppercase text-on-surface-variant block mb-gutter-xs" data-design-text-token="label-sm">Frame Name</label>
+        <input id="new-frame-name" type="text" required placeholder="e.g. Malwa Heritage" class="w-full bg-surface-container-low border border-outline-variant px-gutter-md py-2 font-body text-body-md text-on-surface focus:border-primary focus:ring-0">
+      </div>
+      <div class="grid grid-cols-2 gap-gutter-md">
+        <div>
+          <label for="new-frame-price" class="font-label text-label-sm uppercase text-on-surface-variant block mb-gutter-xs" data-design-text-token="label-sm">Price (₹)</label>
+          <input id="new-frame-price" type="number" required placeholder="4490" class="w-full bg-surface-container-low border border-outline-variant px-gutter-md py-2 font-body text-body-md text-on-surface tabular-nums focus:border-primary focus:ring-0">
+        </div>
+        <div>
+          <label for="new-frame-stock" class="font-label text-label-sm uppercase text-on-surface-variant block mb-gutter-xs" data-design-text-token="label-sm">Initial Stock</label>
+          <input id="new-frame-stock" type="number" required value="6" class="w-full bg-surface-container-low border border-outline-variant px-gutter-md py-2 font-body text-body-md text-on-surface tabular-nums focus:border-primary focus:ring-0">
+        </div>
+      </div>
+      <div>
+        <label for="new-frame-cat" class="font-label text-label-sm uppercase text-on-surface-variant block mb-gutter-xs" data-design-text-token="label-sm">Category</label>
+        <select id="new-frame-cat" class="w-full bg-surface-container-low border border-outline-variant px-gutter-md py-2 font-body text-body-md text-on-surface focus:border-primary focus:ring-0">
+          <option value="Optical">Optical</option>
+          <option value="Sunglasses">Sunglasses</option>
+          <option value="Optical · Titanium">Optical · Titanium</option>
+        </select>
+      </div>
+      <footer class="flex items-center justify-end gap-gutter-sm pt-gutter-md border-t border-outline-variant mt-gutter-sm">
+        <button type="button" onclick="document.getElementById(&#39;add-frame-modal&#39;).close()" class="rounded-full border border-outline px-gutter-lg py-2 font-label text-label-lg text-on-surface">Cancel</button>
+        <button type="submit" class="rounded-full bg-primary px-gutter-lg py-2 font-label text-label-lg text-on-primary">Save Frame</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- COMPONENT: modal-standard (New Walk-In Appointment Modal) -->
+  <dialog id="walkin-modal" data-component-id="modal-standard" data-component-type="modal" data-component-variant="standard" aria-labelledby="walkin-title" class="bg-surface text-on-surface border border-outline-variant p-gutter-xl max-w-lg w-full backdrop:bg-on-surface/60">
+    <header class="flex items-start justify-between gap-gutter-md pb-gutter-md border-b border-outline-variant mb-gutter-lg">
+      <div>
+        <h2 id="walkin-title" class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Add Walk-In Eye Test</h2>
+        <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Assigns patron to Gandhi Chowk refraction queue.</p>
+      </div>
+      <button type="button" onclick="document.getElementById(&#39;walkin-modal&#39;).close()" aria-label="Close dialog" class="inline-flex items-center justify-center w-9 h-9 rounded-full border border-outline-variant text-on-surface hover:bg-surface-container-low">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+      </button>
+    </header>
+
+    <form onsubmit="addWalkinRow(event)" class="flex flex-col gap-gutter-md">
+      <div>
+        <label for="walkin-name" class="font-label text-label-sm uppercase text-on-surface-variant block mb-gutter-xs" data-design-text-token="label-sm">Patron Name</label>
+        <input id="walkin-name" type="text" required placeholder="e.g. Siddharth Patel" class="w-full bg-surface-container-low border border-outline-variant px-gutter-md py-2 font-body text-body-md text-on-surface focus:border-primary focus:ring-0">
+      </div>
+      <div class="grid grid-cols-2 gap-gutter-md">
+        <div>
+          <label for="walkin-slot" class="font-label text-label-sm uppercase text-on-surface-variant block mb-gutter-xs" data-design-text-token="label-sm">Time Slot</label>
+          <input id="walkin-slot" type="text" required value="6:15 PM" class="w-full bg-surface-container-low border border-outline-variant px-gutter-md py-2 font-body text-body-md text-on-surface tabular-nums focus:border-primary focus:ring-0">
+        </div>
+        <div>
+          <label for="walkin-phone" class="font-label text-label-sm uppercase text-on-surface-variant block mb-gutter-xs" data-design-text-token="label-sm">Phone</label>
+          <input id="walkin-phone" type="tel" required placeholder="+91 98XXX XXXXX" class="w-full bg-surface-container-low border border-outline-variant px-gutter-md py-2 font-body text-body-md text-on-surface tabular-nums focus:border-primary focus:ring-0">
+        </div>
+      </div>
+      <footer class="flex items-center justify-end gap-gutter-sm pt-gutter-md border-t border-outline-variant mt-gutter-sm">
+        <button type="button" onclick="document.getElementById(&#39;walkin-modal&#39;).close()" class="rounded-full border border-outline px-gutter-lg py-2 font-label text-label-lg text-on-surface">Cancel</button>
+        <button type="submit" class="rounded-full bg-primary px-gutter-lg py-2 font-label text-label-lg text-on-primary">Add to Queue</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <script>
+    function switchTab(tab, btn) {
+      document.querySelectorAll('.admin-nav-btn').forEach(function (b) {
+        b.className = 'admin-nav-btn flex items-center gap-gutter-sm px-gutter-md py-2.5 rounded-full text-on-surface hover:bg-surface-container text-left transition-colors duration-state-change';
+        b.removeAttribute('aria-current');
+      });
+      btn.className = 'admin-nav-btn flex items-center gap-gutter-sm px-gutter-md py-2.5 rounded-full bg-primary text-on-primary text-left transition-colors duration-state-change';
+      btn.setAttribute('aria-current', 'page');
+
+      var titles = {
+        overview: 'Studio Overview',
+        appointments: 'Eye-Test Queue',
+        inventory: 'Frame Inventory',
+        inquiries: 'WhatsApp Leads'
+      };
+      document.getElementById('page-heading').textContent = titles[tab] || 'Studio Overview';
+
+      var appt = document.getElementById('panel-appointments');
+      var inv = document.getElementById('panel-inventory');
+      var inq = document.getElementById('panel-inquiries');
+
+      if (tab === 'overview') {
+        appt.hidden = false;
+        inv.hidden = false;
+        inq.hidden = false;
+      } else {
+        appt.hidden = tab !== 'appointments';
+        inv.hidden = tab !== 'inventory';
+        inq.hidden = tab !== 'inquiries';
+      }
+    }
+
+    function cycleStatus(btn) {
+      var cur = btn.textContent.trim();
+      if (cur === 'Pending') {
+        btn.textContent = 'Checked In';
+        btn.className = 'inline-flex items-center rounded-full bg-primary text-on-primary px-3 py-1 font-label text-label-sm uppercase';
+      } else if (cur === 'Checked In') {
+        btn.textContent = 'Completed';
+        btn.className = 'inline-flex items-center rounded-full bg-success text-on-success px-3 py-1 font-label text-label-sm uppercase';
+      } else {
+        btn.textContent = 'Pending';
+        btn.className = 'inline-flex items-center rounded-full border border-outline-variant bg-surface-container text-on-surface px-3 py-1 font-label text-label-sm uppercase';
+      }
+    }
+
+    function adjustStock(btn, delta) {
+      var row = btn.closest('tr');
+      var countEl = row.querySelector('.stock-count');
+      var val = Math.max(0, parseInt(countEl.textContent, 10) + delta);
+      countEl.textContent = val;
+      countEl.className = val <= 2
+        ? 'stock-count font-body text-body-sm text-warning tabular-nums'
+        : 'stock-count font-body text-body-sm text-on-surface tabular-nums';
+      updateTotalStock();
+    }
+
+    function updateTotalStock() {
+      var sum = 0;
+      document.querySelectorAll('.stock-count').forEach(function (el) {
+        sum += parseInt(el.textContent, 10) || 0;
+      });
+      document.getElementById('metric-stock').textContent = sum;
+    }
+
+    function markReplied(btn) {
+      btn.textContent = 'Replied';
+      btn.className = 'rounded-full bg-success text-on-success px-gutter-md py-1.5 font-label text-label-sm uppercase';
+    }
+
+    function addFrameRow(e) {
+      e.preventDefault();
+      var name = document.getElementById('new-frame-name').value;
+      var price = Number(document.getElementById('new-frame-price').value).toLocaleString('en-IN');
+      var stock = document.getElementById('new-frame-stock').value;
+      var cat = document.getElementById('new-frame-cat').value;
+      var tbody = document.getElementById('inventory-tbody');
+      var tr = document.createElement('tr');
+      tr.className = 'hover:bg-surface-container-low/60';
+      tr.innerHTML = '<td class="py-3.5 px-gutter-lg"><span class="font-body text-body-md text-on-surface block">' + name + '</span><span class="font-body text-body-sm text-on-surface-variant">New Studio Arrival</span></td>'
+        + '<td class="py-3.5 px-gutter-lg font-body text-body-sm text-on-surface-variant">' + cat + '</td>'
+        + '<td class="py-3.5 px-gutter-lg font-body text-body-sm text-on-surface tabular-nums">₹' + price + '</td>'
+        + '<td class="py-3.5 px-gutter-lg"><span class="stock-count font-body text-body-sm text-on-surface tabular-nums">' + stock + '</span></td>'
+        + '<td class="py-3.5 px-gutter-lg text-right"><div class="inline-flex items-center gap-gutter-xs">'
+        + '<button type="button" onclick="adjustStock(this, -1)" class="w-7 h-7 rounded-full border border-outline-variant text-on-surface hover:bg-surface-container">-</button>'
+        + '<button type="button" onclick="adjustStock(this, 1)" class="w-7 h-7 rounded-full border border-outline-variant text-on-surface hover:bg-surface-container">+</button></div></td>';
+      tbody.prepend(tr);
+      updateTotalStock();
+      document.getElementById('add-frame-modal').close();
+      e.target.reset();
+    }
+
+    function addWalkinRow(e) {
+      e.preventDefault();
+      var name = document.getElementById('walkin-name').value;
+      var slot = document.getElementById('walkin-slot').value;
+      var phone = document.getElementById('walkin-phone').value;
+      var tbody = document.getElementById('appointments-tbody');
+      var tr = document.createElement('tr');
+      tr.className = 'hover:bg-surface-container-low/60';
+      tr.innerHTML = '<td class="py-3.5 px-gutter-lg font-body text-body-sm text-on-surface tabular-nums">' + slot + '</td>'
+        + '<td class="py-3.5 px-gutter-lg font-body text-body-md text-on-surface">' + name + '</td>'
+        + '<td class="py-3.5 px-gutter-lg font-body text-body-sm text-on-surface-variant">Walk-In Refraction</td>'
+        + '<td class="py-3.5 px-gutter-lg font-body text-body-sm text-on-surface-variant tabular-nums">' + phone + '</td>'
+        + '<td class="py-3.5 px-gutter-lg text-right"><button type="button" onclick="cycleStatus(this)" class="inline-flex items-center rounded-full bg-primary text-on-primary px-3 py-1 font-label text-label-sm uppercase">Checked In</button></td>';
+      tbody.appendChild(tr);
+      document.getElementById('metric-appointments').textContent = tbody.querySelectorAll('tr').length;
+      document.getElementById('walkin-modal').close();
+      e.target.reset();
+    }
+  </script>
+
+
+</body></html>

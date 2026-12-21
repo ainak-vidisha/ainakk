@@ -1,0 +1,652 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AINAK — The Complete Eyewear Studio, Vidisha</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="ed235cde17f067e6===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#7A5628',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#FFEEDE',
+        'on-primary-container': '#2A1700',
+        'secondary': '#55442F',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#F0E0D1',
+        'on-secondary-container': '#261908',
+        'accent': '#D9922B',
+        'on-accent': '#1C1104',
+        'surface': '#FAF6EE',
+        'on-surface': '#2B1B12',
+        'surface-container-low': '#F3EADA',
+        'surface-container': '#EBE0CC',
+        'surface-container-high': '#E0D1B8',
+        'on-surface-variant': '#605044',
+        'outline': '#8C7B6B',
+        'outline-variant': '#D3C4B6',
+        'success': '#2E6F40',
+        'on-success': '#FFFFFF',
+        'warning': '#A16207',
+        'on-warning': '#FFFFFF',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+      },
+      borderRadius: {
+        'none': '0px',
+        'sm': '4px',
+        'DEFAULT': '0px',
+        'md': '8px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section-sm': '48px',
+        'section-lg': '80px',
+        'page-margin': '40px',
+      },
+      fontFamily: {
+        'display': ['"Instrument Serif"', 'sans-serif'],
+        'headline': ['"Cormorant Garamond"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-xl': ['72px', { lineHeight: '76px', letterSpacing: '-1.2px', fontWeight: '400' }],
+        'display-xl-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '400' }],
+        'display-lg': ['56px', { lineHeight: '62px', letterSpacing: '-0.8px', fontWeight: '400' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.4px', fontWeight: '400' }],
+        'headline-lg': ['40px', { lineHeight: '46px', letterSpacing: '-0.4px', fontWeight: '400' }],
+        'headline-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.2px', fontWeight: '400' }],
+        'headline-md': ['28px', { lineHeight: '34px', letterSpacing: '-0.1px', fontWeight: '500' }],
+        'headline-sm': ['22px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '500' }],
+        'body-lg': ['20px', { lineHeight: '30px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.4px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '1.4px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '280ms',
+        'surface-exit': '180ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-primary selection:text-on-primary">
+  <div class="min-h-screen flex flex-col bg-surface text-on-surface">
+
+    <!-- Top Studio Utility Bar & Centered Magazine Masthead -->
+    <header class="sticky top-0 z-30 bg-surface border-b border-outline-variant">
+      <div class="max-w-7xl mx-auto px-gutter-md md:px-page-margin py-gutter-md">
+        <div class="grid grid-cols-3 items-center gap-gutter-md">
+          <!-- Left Navigation Links -->
+          <nav aria-label="Primary sections" class="flex items-center gap-gutter-lg">
+            <a href="#collections" class="font-label text-label-sm uppercase text-on-surface hover:text-primary transition-colors duration-state-change ease-state-change" data-design-text-token="label-sm">Collections</a>
+            <a href="#eye-exam" class="hidden md:inline-block font-label text-label-sm uppercase text-on-surface hover:text-primary transition-colors duration-state-change ease-state-change" data-design-text-token="label-sm">Eye Exam</a>
+            <a href="#atelier" class="hidden md:inline-block font-label text-label-sm uppercase text-on-surface hover:text-primary transition-colors duration-state-change ease-state-change" data-design-text-token="label-sm">Vidisha Studio</a>
+          </nav>
+
+          <!-- Centered Editorial Masthead -->
+          <a href="#" class="flex flex-col items-center text-center group">
+            <span class="font-display text-headline-lg-mobile md:text-headline-lg text-on-surface tracking-tight leading-none" data-design-text-token="headline-lg">AINAK</span>
+            <span class="font-label text-label-sm uppercase text-on-surface-variant mt-gutter-xs" data-design-text-token="label-sm">Vidisha · Est. 2023</span>
+          </a>
+
+          <!-- Right Corner Actions -->
+          <div class="flex items-center justify-end gap-gutter-md">
+            <button type="button" onclick="openBookingModal()" class="hidden sm:inline-flex items-center gap-gutter-xs font-label text-label-sm uppercase text-on-surface hover:text-primary transition-colors duration-state-change ease-state-change">
+              <span data-design-text-token="label-sm">Book Test</span>
+            </button>
+            <a href="https://wa.me/917489345636?text=Hello%20AINAK%20Vidisha%2C%20I%20would%20like%20to%20inquire%20about%20your%20luxury%20eyewear%20collection." target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-gutter-xs rounded-full border border-primary px-gutter-md py-gutter-xs text-primary hover:bg-primary hover:text-on-primary transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-body-md" aria-hidden="true">chat</span>
+              <span class="font-label text-label-sm uppercase" data-design-text-token="label-sm">WhatsApp</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1">
+      <!-- Band 1: Passe-Partout Editorial Hero -->
+      <section class="max-w-7xl mx-auto px-gutter-md md:px-page-margin py-section-sm md:py-section-lg">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
+          <!-- Editorial Copy Column -->
+          <div class="lg:col-span-6 flex flex-col items-start gap-gutter-lg">
+            <div class="inline-flex items-center gap-gutter-xs rounded-full border border-outline-variant bg-surface-container-low px-gutter-md py-gutter-xs">
+              <span class="material-symbols-outlined text-body-sm text-accent" aria-hidden="true" style="font-variation-settings: &#39;FILL&#39; 1;">star</span>
+              <span class="font-label text-label-sm uppercase text-on-surface tabular-nums" data-design-text-token="label-sm">5.0 Rated · 81 Vidisha Reviews</span>
+            </div>
+
+            <h1 class="font-display text-display-xl-mobile md:text-display-xl text-on-surface text-balance" data-design-text-token="display-xl">
+              Architectural eyewear, <em class="italic text-primary">curated</em> for Vidisha.
+            </h1>
+
+            <p class="font-headline text-body-lg text-on-surface-variant max-w-prose text-pretty" data-design-text-token="body-lg">
+              Beyond ordinary optical shops—AINAK pairs hand-finished Italian acetate and featherweight beta-titanium with precision digital refraction at Gandhi Chowk.
+            </p>
+
+            <div class="flex flex-wrap items-center gap-gutter-md pt-gutter-sm">
+              <!-- COMPONENT: button-primary -->
+              <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" onclick="openBookingModal()" class="inline-flex items-center justify-center rounded-full bg-primary text-on-primary px-gutter-lg py-3 transition-colors duration-state-change ease-state-change hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                <span class="font-label text-label-lg" data-design-text-token="label-lg">Book Eye Test</span>
+              </button>
+
+              <!-- COMPONENT: button-with-icon -->
+              <a data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" href="#collections" class="inline-flex items-center justify-center gap-gutter-sm rounded-full border border-primary bg-surface-container-low text-on-surface px-gutter-lg py-3 transition-colors duration-state-change ease-state-change hover:bg-surface-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+                <span class="material-symbols-outlined text-title-md text-primary" aria-hidden="true">eyeglasses</span>
+                <span class="font-label text-label-lg" data-design-text-token="label-lg">Browse Collection</span>
+              </a>
+            </div>
+
+            <!-- Quiet Studio Metadata Strip -->
+            <div class="w-full pt-gutter-lg mt-gutter-sm border-t border-outline-variant grid grid-cols-2 sm:grid-cols-3 gap-gutter-md">
+              <div>
+                <span class="font-label text-label-sm uppercase text-on-surface-variant block" data-design-text-token="label-sm">Atelier Location</span>
+                <span class="font-body text-body-sm text-on-surface" data-design-text-token="body-sm">Gandhi Chowk, Vidisha</span>
+              </div>
+              <div>
+                <span class="font-label text-label-sm uppercase text-on-surface-variant block" data-design-text-token="label-sm">Open Daily</span>
+                <span class="font-body text-body-sm text-on-surface tabular-nums" data-design-text-token="body-sm">10:00 AM – 9:30 PM</span>
+              </div>
+              <div class="col-span-2 sm:col-span-1">
+                <span class="font-label text-label-sm uppercase text-on-surface-variant block" data-design-text-token="label-sm">Optics Partners</span>
+                <span class="font-body text-body-sm text-on-surface" data-design-text-token="body-sm">Zeiss &amp; Crizal Precision</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Passe-Partout Hero Plate with Offset Hairline -->
+          <div class="lg:col-span-6">
+            <div class="border border-outline-variant p-gutter-md bg-surface-container-low">
+              <div class="overflow-hidden aspect-[3/4] bg-surface-container">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrBVU4Pp6JFZUa4FiYnf6p1y_YAo0cssu3hOqL4cwuF5E9CW7UZYBFbuHWhDTN4vo5Wip19kp7TOgPj9GILHSJG9KVYQCAArF4HfOmSDbywsHWafJlTs03eFcJmK3oxkaT9N-A-8xjpEVBrgtm4YjqyKQnqse7uRA28ZbWMNrGlqfF1sT9UuBmVL32-5xAX1AlSfmNCsFJLcUosEx3QeFhuCkS_VcmpurQgT0pFSZGb1dXDS9HOmxddIDTYPncyN6w" alt="Tortoiseshell and brushed gold optical frames on warm travertine stone at AINAK Vidisha" class="w-full h-full object-cover" data-stitch-original-src="f7c5493da078b0a2===../../images/hero_atelier_eyewear.jpg">
+              </div>
+              <div class="flex items-baseline justify-between gap-gutter-md pt-gutter-md">
+                <span class="font-headline text-headline-sm text-on-surface text-balance" data-design-text-token="headline-sm">Atelier Edit · 2026</span>
+                <span class="font-label text-label-sm uppercase text-on-surface-variant" data-design-text-token="label-sm">Plate No. 01</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Band 2: Quiet Tinted-Paper Statement Interval -->
+      <section class="bg-surface-container-low border-y border-outline-variant">
+        <div class="max-w-7xl mx-auto px-gutter-md md:px-page-margin py-section-sm">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-gutter-xl">
+            <div class="flex flex-col gap-gutter-xs md:border-r md:border-outline-variant md:pr-gutter-lg">
+              <span class="font-label text-label-sm uppercase text-primary" data-design-text-token="label-sm">Material Craft</span>
+              <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Japanese Beta-Titanium</h2>
+              <p class="font-body text-body-sm text-on-surface-variant text-pretty" data-design-text-token="body-sm">Featherweight, hypoallergenic frames engineered for all-day poise without bridge pressure.</p>
+            </div>
+            <div class="flex flex-col gap-gutter-xs md:border-r md:border-outline-variant md:pr-gutter-lg">
+              <span class="font-label text-label-sm uppercase text-primary" data-design-text-token="label-sm">Clinical Precision</span>
+              <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Digital Eye Refraction</h2>
+              <p class="font-body text-body-sm text-on-surface-variant text-pretty" data-design-text-token="body-sm">20-minute private optometry exam with glare-free Zeiss and Crizal lens calibration.</p>
+            </div>
+            <div class="flex flex-col gap-gutter-xs">
+              <span class="font-label text-label-sm uppercase text-primary" data-design-text-token="label-sm">Bespoke Styling</span>
+              <h2 class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Face-Shape Fitting</h2>
+              <p class="font-body text-body-sm text-on-surface-variant text-pretty" data-design-text-token="body-sm">One-on-one temple adjustment and silhouette pairing at our Laxmi Complex studio.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Band 3: Curated Frame Showcase with Hairline Arch Keyline Cards -->
+      <section id="collections" class="max-w-7xl mx-auto px-gutter-md md:px-page-margin py-section-lg">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-gutter-lg mb-gutter-xl pb-gutter-lg border-b border-outline-variant">
+          <div>
+            <span class="font-label text-label-sm uppercase text-primary block mb-gutter-xs" data-design-text-token="label-sm">Curated Gallery</span>
+            <h2 class="font-display text-display-lg-mobile md:text-display-lg text-on-surface" data-design-text-token="display-lg">Signature Frames</h2>
+          </div>
+
+          <!-- Interactive Category Filter Chips -->
+          <div class="flex flex-wrap items-center gap-gutter-sm" role="group" aria-label="Filter eyewear collection">
+            <!-- COMPONENT: chip-action -->
+            <button data-component-id="chip-action" data-component-type="chip" data-component-variant="action" type="button" data-filter="all" aria-pressed="true" onclick="filterFrames(&#39;all&#39;, this)" class="filter-chip inline-flex items-center justify-center rounded-full bg-primary text-on-primary px-gutter-md py-gutter-sm transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+              <span class="font-label text-label-sm uppercase" data-design-text-token="label-sm">All Frames</span>
+            </button>
+
+            <!-- COMPONENT: chip-filter-unselected -->
+            <button data-component-id="chip-filter-unselected" data-component-type="chip" data-component-variant="filter" type="button" data-filter="optical" aria-pressed="false" onclick="filterFrames(&#39;optical&#39;, this)" class="filter-chip inline-flex items-center justify-center rounded-full border border-outline-variant bg-transparent text-on-surface px-gutter-md py-gutter-sm transition-colors duration-state-change ease-state-change hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+              <span class="font-label text-label-sm uppercase" data-design-text-token="label-sm">Optical</span>
+            </button>
+
+            <button data-component-id="chip-filter-unselected" data-component-type="chip" data-component-variant="filter" type="button" data-filter="sunglasses" aria-pressed="false" onclick="filterFrames(&#39;sunglasses&#39;, this)" class="filter-chip inline-flex items-center justify-center rounded-full border border-outline-variant bg-transparent text-on-surface px-gutter-md py-gutter-sm transition-colors duration-state-change ease-state-change hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+              <span class="font-label text-label-sm uppercase" data-design-text-token="label-sm">Sunglasses</span>
+            </button>
+
+            <button data-component-id="chip-filter-unselected" data-component-type="chip" data-component-variant="filter" type="button" data-filter="titanium" aria-pressed="false" onclick="filterFrames(&#39;titanium&#39;, this)" class="filter-chip inline-flex items-center justify-center rounded-full border border-outline-variant bg-transparent text-on-surface px-gutter-md py-gutter-sm transition-colors duration-state-change ease-state-change hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+              <span class="font-label text-label-sm uppercase" data-design-text-token="label-sm">Titanium</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 3-Column Hairline Arch Keyline Media Card Grid -->
+        <div id="frame-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-xl items-stretch">
+
+          <!-- Frame 1 -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" data-category="sunglasses titanium" class="frame-card flex flex-col justify-between bg-surface p-gutter-md border border-outline-variant h-full">
+            <div>
+              <div class="rounded-t-full border border-outline-variant p-gutter-xs mb-gutter-md">
+                <div class="rounded-t-full overflow-hidden bg-surface-container-low aspect-[3/4]">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrBHOcswyZ5s13VluXha5wrT3WkoZM1MJp0K1k2vk0NKdhBGE2LezsUKfjBsz1jeeZmB_oYQnzbhvpocdW5YVuXshd3O6ABMekGuSHRTLu8hlLBljJ_bTYJgGNRy4dxt7ISrWkjI221MeGvgISp4HGH9Mi3XDsp8AA-Y6_BpZX7q64rI38PMABXLjTk0NpM64frB_jMrLpOGS93BKRaQ3tRO9FwzMf4-yBWItlc5yYn17J1H3_hTCZUbSL7hMrJVWQ" alt="Sanchi Aviator brushed gold sunglasses" class="w-full h-full object-cover" data-stitch-original-src="c6cb8366cde63864===../../images/frame_sanchi_aviator.jpg">
+                </div>
+              </div>
+              <header class="flex items-baseline justify-between gap-gutter-sm mb-gutter-xs">
+                <h3 class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Sanchi Aviator</h3>
+                <span class="font-body text-body-md text-on-surface tabular-nums" data-design-text-token="body-md">₹4,290</span>
+              </header>
+              <p class="font-body text-body-sm text-on-surface-variant mb-gutter-md" data-design-text-token="body-sm">Brushed gold beta-titanium · Polarized amber</p>
+            </div>
+            <footer class="flex items-center justify-between gap-gutter-sm pt-gutter-sm border-t border-outline-variant">
+              <button type="button" onclick="openFrameModal(&#39;Sanchi Aviator&#39;, &#39;₹4,290&#39;, &#39;Brushed gold beta-titanium with UV400 polarized amber lenses and sculpted nose pads.&#39;, &#39;54-18-145 mm · 14g Featherweight&#39;, &#39;../../images/frame_sanchi_aviator.jpg&#39;)" class="font-label text-label-sm uppercase text-on-surface hover:text-primary transition-colors duration-state-change">
+                <span data-design-text-token="label-sm">Inspect Frame</span>
+              </button>
+              <a href="https://wa.me/917489345636?text=Hello%20AINAK%20Vidisha%2C%20I%20am%20interested%20in%20the%20Sanchi%20Aviator%20(₹4%2C290)." target="_blank" rel="noopener noreferrer" class="font-label text-label-sm uppercase text-primary hover:text-secondary transition-colors duration-state-change">
+                <span data-design-text-token="label-sm">WhatsApp</span>
+              </a>
+            </footer>
+          </article>
+
+          <!-- Frame 2 -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" data-category="optical" class="frame-card flex flex-col justify-between bg-surface p-gutter-md border border-outline-variant h-full">
+            <div>
+              <div class="rounded-t-full border border-outline-variant p-gutter-xs mb-gutter-md">
+                <div class="rounded-t-full overflow-hidden bg-surface-container-low aspect-[3/4]">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrAxIPB05RqiC3lg3goGi-g33S4Tu-oMNqK3W3NPYafzmFMjIcS6wDaHwHvvU3XAJ8r6F8qQLwqaaEKAmFntoJ2g9Xe-aw-6JT7RPLK9r6V_0iON4kXhZBNG5LY3ShC4Wg0osSF7fVXAecvubH57dw7H7uvVgPs3w_kK4xEUcN2rR1s9iLDJWCBG4eXxGQ_ChH60UzNg2zV8y9UoyCam1wanEQsT9D8m8RT-8Gbi5XeZGrtRtFDOBFf8eF17woUn" alt="Betwa Round tortoiseshell Italian acetate eyeglasses" class="w-full h-full object-cover" data-stitch-original-src="ddac34027adbcbc6===../../images/frame_betwa_acetate.jpg">
+                </div>
+              </div>
+              <header class="flex items-baseline justify-between gap-gutter-sm mb-gutter-xs">
+                <h3 class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Betwa Round</h3>
+                <span class="font-body text-body-md text-on-surface tabular-nums" data-design-text-token="body-md">₹3,490</span>
+              </header>
+              <p class="font-body text-body-sm text-on-surface-variant mb-gutter-md" data-design-text-token="body-sm">Hand-polished dark tortoiseshell · Italian acetate</p>
+            </div>
+            <footer class="flex items-center justify-between gap-gutter-sm pt-gutter-sm border-t border-outline-variant">
+              <button type="button" onclick="openFrameModal(&#39;Betwa Round&#39;, &#39;₹3,490&#39;, &#39;Sculpted Mazzucchelli tortoiseshell acetate paired with Crizal anti-reflective blue-cut lenses.&#39;, &#39;48-20-142 mm · Keyhole Bridge&#39;, &#39;../../images/frame_betwa_acetate.jpg&#39;)" class="font-label text-label-sm uppercase text-on-surface hover:text-primary transition-colors duration-state-change">
+                <span data-design-text-token="label-sm">Inspect Frame</span>
+              </button>
+              <a href="https://wa.me/917489345636?text=Hello%20AINAK%20Vidisha%2C%20I%20am%20interested%20in%20the%20Betwa%20Round%20(₹3%2C490)." target="_blank" rel="noopener noreferrer" class="font-label text-label-sm uppercase text-primary hover:text-secondary transition-colors duration-state-change">
+                <span data-design-text-token="label-sm">WhatsApp</span>
+              </a>
+            </footer>
+          </article>
+
+          <!-- Frame 3 -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" data-category="optical titanium" class="frame-card flex flex-col justify-between bg-surface p-gutter-md border border-outline-variant h-full">
+            <div>
+              <div class="rounded-t-full border border-outline-variant p-gutter-xs mb-gutter-md">
+                <div class="rounded-t-full overflow-hidden bg-surface-container-low aspect-[3/4]">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrBPwIOQmb8vYz-ZcVQEc-dqKteY6d2qc3GVa5paSAPxYEtg4x8A3J_hVwTPz5bwdvV-T47_yV-LZ49bjGNBdZ2hYqjxR_qw-ptsyqJrsTLWasacAIV8tkYgdHYg0SlqZNZs4nvQZT8_Y5hYJjPiejb8EFtLoJocEbKk9cXZR6EOyjOnnytMO0qlGzjW4xOmnSfzuYXC3dlLy5YUIUTnUfm3ak5g2kk4uJvVqC1tn8DhkU6o1VQ2gzkOb1qIkA0" alt="Noor Rimless champagne gold titanium eyeglasses" class="w-full h-full object-cover" data-stitch-original-src="49ce30f99de99501===../../images/frame_noor_rimless.jpg">
+                </div>
+              </div>
+              <header class="flex items-baseline justify-between gap-gutter-sm mb-gutter-xs">
+                <h3 class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Noor Rimless</h3>
+                <span class="font-body text-body-md text-on-surface tabular-nums" data-design-text-token="body-md">₹5,190</span>
+              </header>
+              <p class="font-body text-body-sm text-on-surface-variant mb-gutter-md" data-design-text-token="body-sm">Champagne titanium temples · Ultra-thin 1.67 index</p>
+            </div>
+            <footer class="flex items-center justify-between gap-gutter-sm pt-gutter-sm border-t border-outline-variant">
+              <button type="button" onclick="openFrameModal(&#39;Noor Rimless&#39;, &#39;₹5,190&#39;, &#39;Minimalist three-piece rimless architecture in Japanese titanium, custom-edged for high-index prescriptions.&#39;, &#39;52-17-140 mm · 11g Ultra-Light&#39;, &#39;../../images/frame_noor_rimless.jpg&#39;)" class="font-label text-label-sm uppercase text-on-surface hover:text-primary transition-colors duration-state-change">
+                <span data-design-text-token="label-sm">Inspect Frame</span>
+              </button>
+              <a href="https://wa.me/917489345636?text=Hello%20AINAK%20Vidisha%2C%20I%20am%20interested%20in%20the%20Noor%20Rimless%20(₹5%2C190)." target="_blank" rel="noopener noreferrer" class="font-label text-label-sm uppercase text-primary hover:text-secondary transition-colors duration-state-change">
+                <span data-design-text-token="label-sm">WhatsApp</span>
+              </a>
+            </footer>
+          </article>
+
+          <!-- Frame 4 -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" data-category="sunglasses" class="frame-card flex flex-col justify-between bg-surface p-gutter-md border border-outline-variant h-full">
+            <div>
+              <div class="rounded-t-full border border-outline-variant p-gutter-xs mb-gutter-md">
+                <div class="rounded-t-full overflow-hidden bg-surface-container-low aspect-[3/4]">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrAOx5axYGHUM14u0TlYx-TDLx0UQUTYZPbvuithZ2UFmbP6GhnzBZj9uK5H4jR1gPmA2_saccteSnK1Wy2yQwW8bJ5ttHDMtjNBC3X3JBbWJ66tDMxcnOR5JCicgzQPI6ivu3JWh4w8aZqbmUdIopxkUchN8RQoghzrsfrQx04hPL9PbqCcg86OmhpnFToZLOE7U87erDhSWR-TsjCUM963CPe9cC3BoKb1oqgaHQC-kqsZVW6ppqyosnkx_w" alt="Neemtal Cat-Eye espresso sunglasses" class="w-full h-full object-cover" data-stitch-original-src="3bf34fc82d3a5c65===../../images/frame_vidisha_cat.jpg">
+                </div>
+              </div>
+              <header class="flex items-baseline justify-between gap-gutter-sm mb-gutter-xs">
+                <h3 class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Neemtal Cat-Eye</h3>
+                <span class="font-body text-body-md text-on-surface tabular-nums" data-design-text-token="body-md">₹3,890</span>
+              </header>
+              <p class="font-body text-body-sm text-on-surface-variant mb-gutter-md" data-design-text-token="body-sm">Espresso acetate · Brushed bronze temple core</p>
+            </div>
+            <footer class="flex items-center justify-between gap-gutter-sm pt-gutter-sm border-t border-outline-variant">
+              <button type="button" onclick="openFrameModal(&#39;Neemtal Cat-Eye&#39;, &#39;₹3,890&#39;, &#39;Sculpted architectural cat-eye silhouette with warm gradient UV400 lenses and five-barrel hinges.&#39;, &#39;51-19-140 mm · Prescription Ready&#39;, &#39;../../images/frame_vidisha_cat.jpg&#39;)" class="font-label text-label-sm uppercase text-on-surface hover:text-primary transition-colors duration-state-change">
+                <span data-design-text-token="label-sm">Inspect Frame</span>
+              </button>
+              <a href="https://wa.me/917489345636?text=Hello%20AINAK%20Vidisha%2C%20I%20am%20interested%20in%20the%20Neemtal%20Cat-Eye%20(₹3%2C890)." target="_blank" rel="noopener noreferrer" class="font-label text-label-sm uppercase text-primary hover:text-secondary transition-colors duration-state-change">
+                <span data-design-text-token="label-sm">WhatsApp</span>
+              </a>
+            </footer>
+          </article>
+
+          <!-- Frame 5 -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" data-category="optical titanium" class="frame-card flex flex-col justify-between bg-surface p-gutter-md border border-outline-variant h-full">
+            <div>
+              <div class="rounded-t-full border border-outline-variant p-gutter-xs mb-gutter-md">
+                <div class="rounded-t-full overflow-hidden bg-surface-container-low aspect-[3/4]">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrBVU4Pp6JFZUa4FiYnf6p1y_YAo0cssu3hOqL4cwuF5E9CW7UZYBFbuHWhDTN4vo5Wip19kp7TOgPj9GILHSJG9KVYQCAArF4HfOmSDbywsHWafJlTs03eFcJmK3oxkaT9N-A-8xjpEVBrgtm4YjqyKQnqse7uRA28ZbWMNrGlqfF1sT9UuBmVL32-5xAX1AlSfmNCsFJLcUosEx3QeFhuCkS_VcmpurQgT0pFSZGb1dXDS9HOmxddIDTYPncyN6w" alt="Gandhi Square brushed brass optical frame" class="w-full h-full object-cover" data-stitch-original-src="f7c5493da078b0a2===../../images/hero_atelier_eyewear.jpg">
+                </div>
+              </div>
+              <header class="flex items-baseline justify-between gap-gutter-sm mb-gutter-xs">
+                <h3 class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Gandhi Square</h3>
+                <span class="font-body text-body-md text-on-surface tabular-nums" data-design-text-token="body-md">₹4,650</span>
+              </header>
+              <p class="font-body text-body-sm text-on-surface-variant mb-gutter-md" data-design-text-token="body-sm">Antique bronze titanium · Zeiss DuraVision</p>
+            </div>
+            <footer class="flex items-center justify-between gap-gutter-sm pt-gutter-sm border-t border-outline-variant">
+              <button type="button" onclick="openFrameModal(&#39;Gandhi Square&#39;, &#39;₹4,650&#39;, &#39;Geometric square optical frame crafted in antique bronze titanium, suited for progressive and office lenses.&#39;, &#39;50-21-145 mm · Progressive Ready&#39;, &#39;../../images/hero_atelier_eyewear.jpg&#39;)" class="font-label text-label-sm uppercase text-on-surface hover:text-primary transition-colors duration-state-change">
+                <span data-design-text-token="label-sm">Inspect Frame</span>
+              </button>
+              <a href="https://wa.me/917489345636?text=Hello%20AINAK%20Vidisha%2C%20I%20am%20interested%20in%20the%20Gandhi%20Square%20(₹4%2C650)." target="_blank" rel="noopener noreferrer" class="font-label text-label-sm uppercase text-primary hover:text-secondary transition-colors duration-state-change">
+                <span data-design-text-token="label-sm">WhatsApp</span>
+              </a>
+            </footer>
+          </article>
+
+          <!-- Frame 6 -->
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" data-category="sunglasses optical" class="frame-card flex flex-col justify-between bg-surface p-gutter-md border border-outline-variant h-full">
+            <div>
+              <div class="rounded-t-full border border-outline-variant p-gutter-xs mb-gutter-md">
+                <div class="rounded-t-full overflow-hidden bg-surface-container-low aspect-[3/4]">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrAxIPB05RqiC3lg3goGi-g33S4Tu-oMNqK3W3NPYafzmFMjIcS6wDaHwHvvU3XAJ8r6F8qQLwqaaEKAmFntoJ2g9Xe-aw-6JT7RPLK9r6V_0iON4kXhZBNG5LY3ShC4Wg0osSF7fVXAecvubH57dw7H7uvVgPs3w_kK4xEUcN2rR1s9iLDJWCBG4eXxGQ_ChH60UzNg2zV8y9UoyCam1wanEQsT9D8m8RT-8Gbi5XeZGrtRtFDOBFf8eF17woUn" alt="Udayagiri Crown Panto warm horn frame" class="w-full h-full object-cover" data-stitch-original-src="ddac34027adbcbc6===../../images/frame_betwa_acetate.jpg">
+                </div>
+              </div>
+              <header class="flex items-baseline justify-between gap-gutter-sm mb-gutter-xs">
+                <h3 class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Udayagiri Panto</h3>
+                <span class="font-body text-body-md text-on-surface tabular-nums" data-design-text-token="body-md">₹3,990</span>
+              </header>
+              <p class="font-body text-body-sm text-on-surface-variant mb-gutter-md" data-design-text-token="body-sm">Warm horn acetate · Photochromic sun clip</p>
+            </div>
+            <footer class="flex items-center justify-between gap-gutter-sm pt-gutter-sm border-t border-outline-variant">
+              <button type="button" onclick="openFrameModal(&#39;Udayagiri Panto&#39;, &#39;₹3,990&#39;, &#39;Classic crown-panto silhouette in warm horn acetate with magnetic polarized sun-clip compatibility.&#39;, &#39;47-21-145 mm · Sun-Clip Included&#39;, &#39;../../images/frame_betwa_acetate.jpg&#39;)" class="font-label text-label-sm uppercase text-on-surface hover:text-primary transition-colors duration-state-change">
+                <span data-design-text-token="label-sm">Inspect Frame</span>
+              </button>
+              <a href="https://wa.me/917489345636?text=Hello%20AINAK%20Vidisha%2C%20I%20am%20interested%20in%20the%20Udayagiri%20Panto%20(₹3%2C990)." target="_blank" rel="noopener noreferrer" class="font-label text-label-sm uppercase text-primary hover:text-secondary transition-colors duration-state-change">
+                <span data-design-text-token="label-sm">WhatsApp</span>
+              </a>
+            </footer>
+          </article>
+
+        </div>
+      </section>
+
+      <!-- Band 4: Deep Brushed-Bronze Eye Exam & Studio Booking Band -->
+      <section id="eye-exam" class="bg-primary text-on-primary">
+        <div class="max-w-7xl mx-auto px-gutter-md md:px-page-margin py-section-lg">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
+            <!-- Studio Optometry Photograph -->
+            <div class="lg:col-span-6">
+              <div class="border border-on-primary/30 p-gutter-sm">
+                <div class="aspect-[4/3] overflow-hidden bg-secondary">
+                  <img src="https://lh3.googleusercontent.com/aida/ALJJyrCaNNDEzKv5a7ZOV9anbnXP_Vj4aUm8U3pQlerXPEdEXembC5LL-uk6Z6kIZ9TygmyBy8UsTGTtGx3eMtLzUe3PCIwAJ7ih46zz5p4qndMv66bt71ehXwEdos5VOdfSYWrZxUQ9pFC5noVLPL8-UQHUuOEOh_5k82W28MKSmnXpO3fgnQV85vYo6L_l99moOjJCWNFDlwBy8AXl1rS-qVTxfKij6lzIR_C-J2UvCg5gfKbenudR3cuU7A" alt="Private digital eye examination room at AINAK Vidisha" class="w-full h-full object-cover" data-stitch-original-src="303d62d0f1aa426f===../../images/studio_eye_exam.jpg">
+                </div>
+              </div>
+            </div>
+
+            <!-- Booking Copy & Interactive Slot Selector -->
+            <div class="lg:col-span-6 flex flex-col gap-gutter-lg">
+              <span class="font-label text-label-sm uppercase text-primary-container" data-design-text-token="label-sm">Private Optometry Atelier</span>
+              <h2 class="font-display text-display-lg-mobile md:text-display-lg text-on-primary text-balance" data-design-text-token="display-lg">
+                Clinical precision, unhurried <em class="italic">hospitality</em>.
+              </h2>
+              <p class="font-body text-body-md text-primary-container max-w-prose text-pretty" data-design-text-token="body-md">
+                Book a 20-minute computerized eye exam and contact lens fitting at our Gandhi Chowk studio. Walk-ins are welcome daily, or reserve your private slot below.
+              </p>
+
+              <!-- Quick Inline Slot Picker -->
+              <div class="bg-secondary p-gutter-lg border border-on-primary/20 flex flex-col gap-gutter-md">
+                <div class="flex items-center justify-between">
+                  <span class="font-label text-label-sm uppercase text-primary-container" data-design-text-token="label-sm">Today&#39;s Available Slots</span>
+                  <span class="font-body text-body-sm text-primary-container tabular-nums" data-design-text-token="body-sm">10:00 AM – 9:30 PM</span>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-gutter-sm">
+                  <button type="button" onclick="selectSlot(&#39;11:30 AM&#39;, this)" class="slot-btn rounded-full border border-on-primary/40 px-gutter-md py-gutter-sm font-label text-label-sm text-on-primary hover:bg-on-primary hover:text-primary transition-colors duration-state-change tabular-nums">11:30 AM</button>
+                  <button type="button" onclick="selectSlot(&#39;2:30 PM&#39;, this)" class="slot-btn rounded-full border border-on-primary/40 px-gutter-md py-gutter-sm font-label text-label-sm text-on-primary hover:bg-on-primary hover:text-primary transition-colors duration-state-change tabular-nums">2:30 PM</button>
+                  <button type="button" onclick="selectSlot(&#39;5:00 PM&#39;, this)" class="slot-btn rounded-full border border-on-primary/40 px-gutter-md py-gutter-sm font-label text-label-sm text-on-primary hover:bg-on-primary hover:text-primary transition-colors duration-state-change tabular-nums">5:00 PM</button>
+                  <button type="button" onclick="selectSlot(&#39;7:30 PM&#39;, this)" class="slot-btn rounded-full border border-on-primary/40 px-gutter-md py-gutter-sm font-label text-label-sm text-on-primary hover:bg-on-primary hover:text-primary transition-colors duration-state-change tabular-nums">7:30 PM</button>
+                </div>
+                <div class="flex flex-wrap items-center gap-gutter-md pt-gutter-xs">
+                  <button type="button" onclick="openBookingModal()" class="inline-flex items-center justify-center rounded-full bg-surface text-on-surface px-gutter-lg py-3 hover:bg-primary-container transition-colors duration-state-change">
+                    <span class="font-label text-label-lg" data-design-text-token="label-lg">Reserve Selected Slot</span>
+                  </button>
+                  <a href="tel:+917489345636" class="inline-flex items-center gap-gutter-xs font-label text-label-lg text-on-primary underline underline-offset-4 hover:text-primary-container">
+                    <span class="material-symbols-outlined text-title-md" aria-hidden="true">call</span>
+                    <span class="tabular-nums" data-design-text-token="label-lg">+91 74893 45636</span>
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Band 5: Vidisha Studio Footer -->
+    <footer id="atelier" class="bg-surface-container-low border-t border-outline-variant">
+      <div class="max-w-7xl mx-auto px-gutter-md md:px-page-margin py-section-sm">
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-gutter-xl pb-gutter-xl border-b border-outline-variant">
+          <div class="md:col-span-5 flex flex-col gap-gutter-sm">
+            <span class="font-display text-headline-lg-mobile md:text-headline-lg text-on-surface" data-design-text-token="headline-lg">AINAK</span>
+            <p class="font-headline text-body-lg text-on-surface-variant text-balance" data-design-text-token="body-lg">
+              The Complete Eyewear Studio — Vidisha&#39;s destination for architectural frames, Zeiss &amp; Crizal optics, and clinical eye care.
+            </p>
+          </div>
+
+          <div class="md:col-span-4 flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-sm uppercase text-primary" data-design-text-token="label-sm">Visit the Studio</span>
+            <p class="font-body text-body-sm text-on-surface" data-design-text-token="body-sm">
+              Shop No. 1, Gandhi Chowk, Laxmi Complex,<br>
+              Neemtal Chouraha, Swarnkar Colony,<br>
+              Vidisha, Madhya Pradesh 464001
+            </p>
+          </div>
+
+          <div class="md:col-span-3 flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-sm uppercase text-primary" data-design-text-token="label-sm">Hours &amp; Concierge</span>
+            <p class="font-body text-body-sm text-on-surface tabular-nums" data-design-text-token="body-sm">Mon – Sun: 10:00 AM – 9:30 PM</p>
+            <p class="font-body text-body-sm text-on-surface tabular-nums" data-design-text-token="body-sm">Phone: +91 74893 45636</p>
+            <a href="https://wa.me/917489345636" target="_blank" rel="noopener noreferrer" class="font-label text-label-sm uppercase text-primary hover:text-secondary mt-gutter-xs inline-flex items-center gap-gutter-xs">
+              <span data-design-text-token="label-sm">Message on WhatsApp</span>
+              <span class="material-symbols-outlined text-body-sm" aria-hidden="true">arrow_outward</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-gutter-sm pt-gutter-lg">
+          <span class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">© 2026 AINAK — The Complete Eyewear Studio, Vidisha.</span>
+          <span class="font-label text-label-sm uppercase text-on-surface-variant tabular-nums" data-design-text-token="label-sm">5.0 ★ Rated on Justdial &amp; Google</span>
+        </div>
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- COMPONENT: modal-standard (Frame Quick-View Modal) -->
+  <dialog id="frame-modal" data-component-id="modal-standard" data-component-type="modal" data-component-variant="standard" aria-labelledby="frame-modal-title" class="bg-surface text-on-surface border border-outline-variant p-gutter-xl max-w-2xl w-full backdrop:bg-on-surface/60">
+    <header class="flex items-start justify-between gap-gutter-md pb-gutter-md border-b border-outline-variant mb-gutter-lg">
+      <div>
+        <span class="font-label text-label-sm uppercase text-primary block mb-gutter-xs" data-design-text-token="label-sm">AINAK Atelier Frame</span>
+        <h2 id="frame-modal-title" class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Frame Name</h2>
+      </div>
+      <button type="button" onclick="document.getElementById(&#39;frame-modal&#39;).close()" aria-label="Close frame inspection" class="inline-flex items-center justify-center w-9 h-9 rounded-full border border-outline-variant text-on-surface hover:bg-surface-container-low">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+      </button>
+    </header>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-lg mb-gutter-lg items-center">
+      <div class="rounded-t-full border border-outline-variant p-gutter-xs">
+        <div class="rounded-t-full overflow-hidden aspect-[3/4] bg-surface-container-low">
+          <img id="frame-modal-img" src="https://lh3.googleusercontent.com/aida/ALJJyrBHOcswyZ5s13VluXha5wrT3WkoZM1MJp0K1k2vk0NKdhBGE2LezsUKfjBsz1jeeZmB_oYQnzbhvpocdW5YVuXshd3O6ABMekGuSHRTLu8hlLBljJ_bTYJgGNRy4dxt7ISrWkjI221MeGvgISp4HGH9Mi3XDsp8AA-Y6_BpZX7q64rI38PMABXLjTk0NpM64frB_jMrLpOGS93BKRaQ3tRO9FwzMf4-yBWItlc5yYn17J1H3_hTCZUbSL7hMrJVWQ" alt="Selected frame preview" class="w-full h-full object-cover" data-stitch-original-src="c6cb8366cde63864===../../images/frame_sanchi_aviator.jpg">
+        </div>
+      </div>
+      <div class="flex flex-col gap-gutter-md">
+        <div id="frame-modal-price" class="font-display text-headline-lg-mobile md:text-headline-lg text-on-surface tabular-nums" data-design-text-token="headline-lg">₹4,290</div>
+        <p id="frame-modal-desc" class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">Frame description</p>
+        <div class="pt-gutter-sm border-t border-outline-variant">
+          <span class="font-label text-label-sm uppercase text-on-surface-variant block mb-gutter-xs" data-design-text-token="label-sm">Specifications</span>
+          <span id="frame-modal-specs" class="font-body text-body-sm text-on-surface tabular-nums" data-design-text-token="body-sm">Specs</span>
+        </div>
+      </div>
+    </div>
+
+    <footer class="flex flex-wrap items-center justify-end gap-gutter-sm pt-gutter-md border-t border-outline-variant">
+      <button type="button" onclick="document.getElementById(&#39;frame-modal&#39;).close(); openBookingModal();" class="inline-flex items-center justify-center rounded-full border border-outline px-gutter-lg py-2.5 text-on-surface hover:bg-surface-container-low">
+        <span class="font-label text-label-lg" data-design-text-token="label-lg">Try In Studio</span>
+      </button>
+      <a id="frame-modal-wa" href="https://wa.me/917489345636" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-gutter-xs rounded-full bg-primary px-gutter-lg py-2.5 text-on-primary hover:bg-secondary">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">chat</span>
+        <span class="font-label text-label-lg" data-design-text-token="label-lg">Inquire on WhatsApp</span>
+      </a>
+    </footer>
+  </dialog>
+
+  <!-- COMPONENT: modal-standard (Book Private Eye Test Modal) -->
+  <dialog id="booking-modal" data-component-id="modal-standard" data-component-type="modal" data-component-variant="standard" aria-labelledby="booking-modal-title" class="bg-surface text-on-surface border border-outline-variant p-gutter-xl max-w-lg w-full backdrop:bg-on-surface/60">
+    <header class="flex items-start justify-between gap-gutter-md pb-gutter-md border-b border-outline-variant mb-gutter-lg">
+      <div>
+        <h2 id="booking-modal-title" class="font-headline text-headline-md text-on-surface" data-design-text-token="headline-md">Book Private Eye Test</h2>
+        <p class="font-body text-body-sm text-on-surface-variant" data-design-text-token="body-sm">Gandhi Chowk Studio · 20-min digital refraction</p>
+      </div>
+      <button type="button" onclick="document.getElementById(&#39;booking-modal&#39;).close()" aria-label="Close booking dialog" class="inline-flex items-center justify-center w-9 h-9 rounded-full border border-outline-variant text-on-surface hover:bg-surface-container-low">
+        <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+      </button>
+    </header>
+
+    <form id="booking-form" onsubmit="submitBooking(event)" class="flex flex-col gap-gutter-md">
+      <div>
+        <label for="patron-name" class="font-label text-label-sm uppercase text-on-surface-variant block mb-gutter-xs" data-design-text-token="label-sm">Your Name</label>
+        <input id="patron-name" type="text" required placeholder="e.g. Aarav Sharma" class="w-full bg-surface-container-low border border-outline-variant px-gutter-md py-2.5 font-body text-body-md text-on-surface focus:border-primary focus:ring-0">
+      </div>
+      <div>
+        <label for="patron-phone" class="font-label text-label-sm uppercase text-on-surface-variant block mb-gutter-xs" data-design-text-token="label-sm">Phone / WhatsApp Number</label>
+        <input id="patron-phone" type="tel" required placeholder="+91 98XXX XXXXX" class="w-full bg-surface-container-low border border-outline-variant px-gutter-md py-2.5 font-body text-body-md text-on-surface tabular-nums focus:border-primary focus:ring-0">
+      </div>
+      <div>
+        <label for="patron-slot" class="font-label text-label-sm uppercase text-on-surface-variant block mb-gutter-xs" data-design-text-token="label-sm">Preferred Time</label>
+        <select id="patron-slot" class="w-full bg-surface-container-low border border-outline-variant px-gutter-md py-2.5 font-body text-body-md text-on-surface focus:border-primary focus:ring-0">
+          <option value="11:30 AM">Today · 11:30 AM</option>
+          <option value="2:30 PM">Today · 2:30 PM</option>
+          <option value="5:00 PM">Today · 5:00 PM</option>
+          <option value="7:30 PM">Today · 7:30 PM</option>
+        </select>
+      </div>
+
+      <div id="booking-confirmation" hidden class="bg-surface-container-low border border-success p-gutter-md text-success font-body text-body-sm">
+        Appointment reserved at AINAK Gandhi Chowk! Our optometrist will confirm via WhatsApp shortly.
+      </div>
+
+      <footer class="flex items-center justify-end gap-gutter-sm pt-gutter-md border-t border-outline-variant mt-gutter-sm">
+        <button type="button" onclick="document.getElementById(&#39;booking-modal&#39;).close()" class="inline-flex items-center justify-center rounded-full border border-outline px-gutter-lg py-2.5 text-on-surface hover:bg-surface-container-low">
+          <span class="font-label text-label-lg" data-design-text-token="label-lg">Cancel</span>
+        </button>
+        <button type="submit" class="inline-flex items-center justify-center rounded-full bg-primary px-gutter-lg py-2.5 text-on-primary hover:bg-secondary">
+          <span class="font-label text-label-lg" data-design-text-token="label-lg">Confirm Appointment</span>
+        </button>
+      </footer>
+    </form>
+  </dialog>
+
+  <script>
+    var selectedSlot = '5:00 PM';
+
+    function filterFrames(category, btn) {
+      var chips = document.querySelectorAll('.filter-chip');
+      chips.forEach(function (chip) {
+        chip.setAttribute('aria-pressed', 'false');
+        chip.className = 'filter-chip inline-flex items-center justify-center rounded-full border border-outline-variant bg-transparent text-on-surface px-gutter-md py-gutter-sm transition-colors duration-state-change ease-state-change hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary';
+      });
+      btn.setAttribute('aria-pressed', 'true');
+      btn.className = 'filter-chip inline-flex items-center justify-center rounded-full bg-primary text-on-primary px-gutter-md py-gutter-sm transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary';
+
+      var cards = document.querySelectorAll('.frame-card');
+      cards.forEach(function (card) {
+        var cats = card.getAttribute('data-category') || '';
+        if (category === 'all' || cats.indexOf(category) !== -1) {
+          card.hidden = false;
+        } else {
+          card.hidden = true;
+        }
+      });
+    }
+
+    function selectSlot(slot, btn) {
+      selectedSlot = slot;
+      document.querySelectorAll('.slot-btn').forEach(function (b) {
+        b.className = 'slot-btn rounded-full border border-on-primary/40 px-gutter-md py-gutter-sm font-label text-label-sm text-on-primary hover:bg-on-primary hover:text-primary transition-colors duration-state-change tabular-nums';
+      });
+      btn.className = 'slot-btn rounded-full bg-surface text-on-surface px-gutter-md py-gutter-sm font-label text-label-sm transition-colors duration-state-change tabular-nums';
+      var selectEl = document.getElementById('patron-slot');
+      if (selectEl) selectEl.value = slot;
+    }
+
+    function openFrameModal(name, price, desc, specs, imgSrc) {
+      document.getElementById('frame-modal-title').textContent = name;
+      document.getElementById('frame-modal-price').textContent = price;
+      document.getElementById('frame-modal-desc').textContent = desc;
+      document.getElementById('frame-modal-specs').textContent = specs;
+      document.getElementById('frame-modal-img').src = imgSrc;
+      document.getElementById('frame-modal-wa').href = 'https://wa.me/917489345636?text=' + encodeURIComponent('Hello AINAK Vidisha, I would like to inquire about the ' + name + ' (' + price + ').');
+      document.getElementById('frame-modal').showModal();
+    }
+
+    function openBookingModal() {
+      document.getElementById('booking-confirmation').hidden = true;
+      var selectEl = document.getElementById('patron-slot');
+      if (selectEl && selectedSlot) selectEl.value = selectedSlot;
+      document.getElementById('booking-modal').showModal();
+    }
+
+    function submitBooking(e) {
+      e.preventDefault();
+      document.getElementById('booking-confirmation').hidden = false;
+    }
+  </script>
+
+
+</body></html>

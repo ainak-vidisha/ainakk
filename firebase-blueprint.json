@@ -1,0 +1,231 @@
+{
+  "entities": {
+    "Frame": {
+      "title": "Eyewear Frame",
+      "description": "Public luxury eyewear catalog item managed exclusively by AINAK admins.",
+      "type": "object",
+      "properties": {
+        "sku": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[A-Z0-9-]+$",
+          "description": "Unique uppercase catalog SKU identifier."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name of the eyewear frame."
+        },
+        "price": {
+          "type": "number",
+          "description": "Price in Indian Rupees (INR), 0 to 500000."
+        },
+        "stock": {
+          "type": "integer",
+          "description": "Available units in the Gandhi Chowk studio, 0 to 10000."
+        },
+        "categories": {
+          "type": "array",
+          "description": "Up to 3 filter categories from optical, sunglasses, titanium."
+        },
+        "categoryLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "materialSubtitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "cardSummary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "specs": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "pattern": "^(https://|/).+"
+        },
+        "imageAlt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "sku",
+        "name",
+        "price",
+        "stock",
+        "categories",
+        "categoryLabel",
+        "materialSubtitle",
+        "cardSummary",
+        "description",
+        "specs",
+        "imageUrl",
+        "imageAlt",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Appointment": {
+      "title": "Eye Test Appointment",
+      "description": "Private optometry booking containing patron contact details (PII). Admin-only read/list/update/delete; public create strictly as Pending.",
+      "type": "object",
+      "properties": {
+        "slot": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "patronName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "service": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 24,
+          "pattern": "^[0-9+()\\s-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Pending", "Checked In", "Completed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "slot",
+        "patronName",
+        "service",
+        "phone",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WhatsAppLead": {
+      "title": "WhatsApp Inquiry Lead",
+      "description": "Storefront WhatsApp or Studio Note inquiry routed to the admin desk. Admin-only read/list/update/delete; public create strictly as Awaiting Reply.",
+      "type": "object",
+      "properties": {
+        "patronName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "frameName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "framePrice": {
+          "type": "number"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Awaiting Reply", "Replied"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "patronName",
+        "frameName",
+        "framePrice",
+        "message",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "Studio Admin Role Record",
+      "description": "Explicit RBAC document granting admin privileges to a verified Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "addedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "addedBy", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/frames/{frameId}": {
+      "schema": { "$ref": "#/entities/Frame" },
+      "description": "Public eyewear catalog items browsable by all storefront visitors and editable only by verified admins."
+    },
+    "/appointments/{appointmentId}": {
+      "schema": { "$ref": "#/entities/Appointment" },
+      "description": "Private eye-test appointments containing PII. Public visitors can only create Pending bookings; verified admins manage the queue."
+    },
+    "/leads/{leadId}": {
+      "schema": { "$ref": "#/entities/WhatsAppLead" },
+      "description": "Private WhatsApp concierge inquiries submitted from the storefront and managed exclusively by verified admins."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Admin role registry managed exclusively by the bootstrapped studio owner."
+    }
+  }
+}

@@ -1,0 +1,644 @@
+import {
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+  type User,
+} from 'firebase/auth';
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  limit,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  updateDoc,
+  writeBatch,
+} from 'firebase/firestore';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
+import { INITIAL_STUDIO_STATE, STUDIO_IMAGES } from '../data/seed';
+import {
+  OperationType,
+  auth,
+  db,
+  googleProvider,
+  handleFirestoreError,
+} from '../lib/firebase';
+import {
+  BOOTSTRAPPED_ADMIN_EMAIL,
+  FIELD_LIMITS,
+  clampString,
+  isValidPhone,
+  parseCategoriesFromLabel,
+  sanitizeImageUrl,
+  sanitizePhone,
+  sanitizeSku,
+} from '../lib/validation';
+import type {
+  AppointmentStatus,
+  EyeTestAppointment,
+  EyewearFrame,
+  FrameFilterCategory,
+  WhatsAppLead,
+} from '../types';
+
+interface AddFrameInput {
+  name: string;
+  price: number;
+  stock: number;
+  categoryLabel: string;
+  materialSubtitle: string;
+  description: string;
+  specs: string;
+  imageUrl: string;
+}
+
+interface AddAppointmentInput {
+  patronName: string;
+  slot: string;
+  phone: string;
+  service: string;
+  initialStatus?: AppointmentStatus;
+}
+
+interface AddLeadInput {
+  patronName: string;
+  frameName: string;
+  framePrice: number;
+  message: string;
+}
+
+interface StudioContextValue {
+  // Auth state
+  user: User | null;
+  authReady: boolean;
+  isAdmin: boolean;
+  adminCheckPending: boolean;
+  authError: string | null;
+  signInAsAdmin: () => Promise<void>;
+  signOutAdmin: () => Promise<void>;
+
+  // Live Firestore collections
+  frames: EyewearFrame[];
+  framesLoading: boolean;
+  framesError: string | null;
+
+  appointments: EyeTestAppointment[];
+  appointmentsLoading: boolean;
+
+  leads: WhatsAppLead[];
+  leadsLoading: boolean;
+
+  // Real Firestore mutations
+  addFrame: (input: AddFrameInput) => Promise<void>;
+  adjustFrameStock: (frameId: string, currentStock: number, delta: number) => Promise<void>;
+  removeFrame: (frameId: string) => Promise<void>;
+  addAppointment: (input: AddAppointmentInput) => Promise<void>;
+  cycleAppointmentStatus: (appointmentId: string, currentStatus: AppointmentStatus) => Promise<void>;
+  removeAppointment: (appointmentId: string) => Promise<void>;
+  addLead: (input: AddLeadInput) => Promise<void>;
+  toggleLeadStatus: (leadId: string, currentStatus: 'Awaiting Reply' | 'Replied') => Promise<void>;
+  seedSignatureCatalog: () => Promise<void>;
+  seedSampleQueueAndLeads: () => Promise<void>;
+}
+
+const StudioContext = createContext<StudioContextValue | null>(null);
+
+function normalizeCategories(raw: unknown): Exclude<FrameFilterCategory, 'all'>[] {
+  if (!Array.isArray(raw)) return ['optical'];
+  const valid = raw.filter(
+    (c): c is Exclude<FrameFilterCategory, 'all'> =>
+      c === 'optical' || c === 'sunglasses' || c === 'titanium'
+  );
+  return valid.length > 0 ? valid.slice(0, 3) : ['optical'];
+}
+
+function timestampToIso(value: unknown): string {
+  if (
+    value &&
+    typeof value === 'object' &&
+    'toDate' in value &&
+    typeof (value as { toDate: () => Date }).toDate === 'function'
+  ) {
+    return (value as { toDate: () => Date }).toDate().toISOString();
+  }
+  if (typeof value === 'string') return value;
+  return new Date().toISOString();
+}
+
+export function StudioProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [adminCheckPending, setAdminCheckPending] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+
+  const [frames, setFrames] = useState<EyewearFrame[]>([]);
+  const [framesLoading, setFramesLoading] = useState(true);
+  const [framesError, setFramesError] = useState<string | null>(null);
+
+  const [appointments, setAppointments] = useState<EyeTestAppointment[]>([]);
+  const [appointmentsLoading, setAppointmentsLoading] = useState(false);
+
+  const [leads, setLeads] = useState<WhatsAppLead[]>([]);
+  const [leadsLoading, setLeadsLoading] = useState(false);
+
+  // 1. Auth readiness gate & RBAC admin verification
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, async (nextUser) => {
+      setUser(nextUser);
+      setAuthError(null);
+
+      if (!nextUser) {
+        setIsAdmin(false);
+        setAdminCheckPending(false);
+        setAuthReady(true);
+        return;
+      }
+
+      if (nextUser.emailVerified && nextUser.email === BOOTSTRAPPED_ADMIN_EMAIL) {
+        setIsAdmin(true);
+        setAdminCheckPending(false);
+        setAuthReady(true);
+        return;
+      }
+
+      if (!nextUser.emailVerified) {
+        setIsAdmin(false);
+        setAdminCheckPending(false);
+        setAuthReady(true);
+        return;
+      }
+
+      setAdminCheckPending(true);
+      try {
+        const adminSnap = await getDoc(doc(db, 'admins', nextUser.uid));
+        setIsAdmin(adminSnap.exists());
+      } catch (error) {
+        console.error('Admin verification failed:', error);
+        setIsAdmin(false);
+      } finally {
+        setAdminCheckPending(false);
+        setAuthReady(true);
+      }
+    });
+
+    return unsubscribe;
+  }, []);
+
+  // 2. Public live catalog listener (/frames) — readable by all storefront visitors
+  useEffect(() => {
+    setFramesLoading(true);
+    setFramesError(null);
+    const framesQuery = query(
+      collection(db, 'frames'),
+      orderBy('createdAt', 'desc'),
+      limit(100)
+    );
+
+    const unsubscribe = onSnapshot(
+      framesQuery,
+      (snapshot) => {
+        const nextFrames: EyewearFrame[] = snapshot.docs.map((docSnap) => {
+          const data = docSnap.data();
+          return {
+            id: docSnap.id,
+            sku: String(data.sku ?? ''),
+            name: String(data.name ?? ''),
+            price: Number(data.price ?? 0),
+            stock: Number(data.stock ?? 0),
+            categories: normalizeCategories(data.categories),
+            categoryLabel: String(data.categoryLabel ?? 'Optical'),
+            materialSubtitle: String(data.materialSubtitle ?? ''),
+            cardSummary: String(data.cardSummary ?? ''),
+            description: String(data.description ?? ''),
+            specs: String(data.specs ?? ''),
+            imageUrl: String(data.imageUrl ?? STUDIO_IMAGES.heroAtelier),
+            imageAlt: String(data.imageAlt ?? data.name ?? 'AINAK eyewear frame'),
+          };
+        });
+        setFrames(nextFrames);
+        setFramesLoading(false);
+      },
+      (error) => {
+        console.error('Error loading frames:', error);
+        setFramesError(
+          error.message.includes('Quota exceeded')
+            ? 'Daily database quota exceeded. Please try again tomorrow.'
+            : 'Unable to load the live catalog right now.'
+        );
+        setFramesLoading(false);
+      }
+    );
+
+    return unsubscribe;
+  }, []);
+
+  // 3. Admin-only live listeners (/appointments and /leads) — strictly gated on authReady && isAdmin
+  useEffect(() => {
+    if (!authReady || !isAdmin) {
+      setAppointments([]);
+      setLeads([]);
+      setAppointmentsLoading(false);
+      setLeadsLoading(false);
+      return;
+    }
+
+    setAppointmentsLoading(true);
+    setLeadsLoading(true);
+
+    const appointmentsQuery = query(
+      collection(db, 'appointments'),
+      orderBy('createdAt', 'desc'),
+      limit(100)
+    );
+    const leadsQuery = query(
+      collection(db, 'leads'),
+      orderBy('createdAt', 'desc'),
+      limit(100)
+    );
+
+    const unsubAppts = onSnapshot(
+      appointmentsQuery,
+      (snapshot) => {
+        const next: EyeTestAppointment[] = snapshot.docs.map((docSnap) => {
+          const data = docSnap.data();
+          const status: AppointmentStatus =
+            data.status === 'Checked In' || data.status === 'Completed'
+              ? data.status
+              : 'Pending';
+          return {
+            id: docSnap.id,
+            slot: String(data.slot ?? ''),
+            patronName: String(data.patronName ?? ''),
+            service: String(data.service ?? ''),
+            phone: String(data.phone ?? ''),
+            status,
+            createdAt: timestampToIso(data.createdAt),
+          };
+        });
+        setAppointments(next);
+        setAppointmentsLoading(false);
+      },
+      (error) => {
+        setAppointmentsLoading(false);
+        handleFirestoreError(error, OperationType.LIST, 'appointments');
+      }
+    );
+
+    const unsubLeads = onSnapshot(
+      leadsQuery,
+      (snapshot) => {
+        const next: WhatsAppLead[] = snapshot.docs.map((docSnap) => {
+          const data = docSnap.data();
+          const status: 'Awaiting Reply' | 'Replied' =
+            data.status === 'Replied' ? 'Replied' : 'Awaiting Reply';
+          return {
+            id: docSnap.id,
+            patronName: String(data.patronName ?? 'Storefront Visitor'),
+            frameName: String(data.frameName ?? 'Studio Collection'),
+            framePrice: Number(data.framePrice ?? 0),
+            message: String(data.message ?? ''),
+            status,
+            createdAt: timestampToIso(data.createdAt),
+          };
+        });
+        setLeads(next);
+        setLeadsLoading(false);
+      },
+      (error) => {
+        setLeadsLoading(false);
+        handleFirestoreError(error, OperationType.LIST, 'leads');
+      }
+    );
+
+    return () => {
+      unsubAppts();
+      unsubLeads();
+    };
+  }, [authReady, isAdmin]);
+
+  const signInAsAdmin = useCallback(async () => {
+    setAuthError(null);
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      if (msg.includes('popup-closed-by-user') || msg.includes('cancelled-popup-request')) {
+        return;
+      }
+      setAuthError('Sign-in could not be completed. Please try again.');
+    }
+  }, []);
+
+  const signOutAdmin = useCallback(async () => {
+    setAuthError(null);
+    await signOut(auth);
+  }, []);
+
+  const addFrame = useCallback(async (input: AddFrameInput) => {
+    const cleanName = clampString(input.name, FIELD_LIMITS.frameName.max, 'Untitled Frame');
+    const cleanCategoryLabel = clampString(
+      input.categoryLabel,
+      FIELD_LIMITS.categoryLabel.max,
+      'Optical'
+    );
+    const cleanMaterial = clampString(
+      input.materialSubtitle,
+      FIELD_LIMITS.materialSubtitle.max,
+      'New Studio Arrival'
+    );
+    const sku = sanitizeSku(`SKU-${Date.now().toString().slice(-5)}`);
+    const price = Math.min(FIELD_LIMITS.price.max, Math.max(0, Number(input.price) || 0));
+    const stock = Math.min(
+      FIELD_LIMITS.stock.max,
+      Math.max(0, Math.floor(Number(input.stock) || 0))
+    );
+
+    try {
+      await addDoc(collection(db, 'frames'), {
+        sku,
+        name: cleanName,
+        price,
+        stock,
+        categories: parseCategoriesFromLabel(cleanCategoryLabel),
+        categoryLabel: cleanCategoryLabel,
+        materialSubtitle: cleanMaterial,
+        cardSummary: clampString(
+          `${cleanMaterial} · ${cleanCategoryLabel}`,
+          FIELD_LIMITS.cardSummary.max
+        ),
+        description: clampString(
+          input.description,
+          FIELD_LIMITS.description.max,
+          `Curated ${cleanCategoryLabel.toLowerCase()} frame at AINAK Gandhi Chowk.`
+        ),
+        specs: clampString(
+          input.specs,
+          FIELD_LIMITS.specs.max,
+          'Custom Prescription Ready · Studio Warranty'
+        ),
+        imageUrl: sanitizeImageUrl(input.imageUrl, STUDIO_IMAGES.heroAtelier),
+        imageAlt: clampString(`${cleanName} eyewear frame at AINAK Vidisha`, FIELD_LIMITS.imageAlt.max),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, 'frames');
+    }
+  }, []);
+
+  const adjustFrameStock = useCallback(
+    async (frameId: string, currentStock: number, delta: number) => {
+      const nextStock = Math.min(
+        FIELD_LIMITS.stock.max,
+        Math.max(0, Math.floor(currentStock) + Math.floor(delta))
+      );
+      if (nextStock === currentStock) return;
+      try {
+        await updateDoc(doc(db, 'frames', frameId), {
+          stock: nextStock,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `frames/${frameId}`);
+      }
+    },
+    []
+  );
+
+  const removeFrame = useCallback(async (frameId: string) => {
+    try {
+      await deleteDoc(doc(db, 'frames', frameId));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `frames/${frameId}`);
+    }
+  }, []);
+
+  const addAppointment = useCallback(
+    async (input: AddAppointmentInput) => {
+      const cleanedPhone = sanitizePhone(input.phone);
+      if (!isValidPhone(cleanedPhone)) {
+        throw new Error('Please enter a valid phone number (6–24 digits).');
+      }
+      const status: AppointmentStatus =
+        isAdmin && input.initialStatus ? input.initialStatus : 'Pending';
+
+      try {
+        await addDoc(collection(db, 'appointments'), {
+          slot: clampString(input.slot, FIELD_LIMITS.slot.max, '5:00 PM'),
+          patronName: clampString(input.patronName, FIELD_LIMITS.patronName.max),
+          service: clampString(input.service, FIELD_LIMITS.service.max, 'Digital Refraction'),
+          phone: cleanedPhone,
+          status,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.CREATE, 'appointments');
+      }
+    },
+    [isAdmin]
+  );
+
+  const cycleAppointmentStatus = useCallback(
+    async (appointmentId: string, currentStatus: AppointmentStatus) => {
+      const nextStatus: AppointmentStatus =
+        currentStatus === 'Pending'
+          ? 'Checked In'
+          : currentStatus === 'Checked In'
+            ? 'Completed'
+            : 'Pending';
+      try {
+        await updateDoc(doc(db, 'appointments', appointmentId), {
+          status: nextStatus,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `appointments/${appointmentId}`);
+      }
+    },
+    []
+  );
+
+  const removeAppointment = useCallback(async (appointmentId: string) => {
+    try {
+      await deleteDoc(doc(db, 'appointments', appointmentId));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `appointments/${appointmentId}`);
+    }
+  }, []);
+
+  const addLead = useCallback(async (input: AddLeadInput) => {
+    try {
+      await addDoc(collection(db, 'leads'), {
+        patronName: clampString(
+          input.patronName,
+          FIELD_LIMITS.patronName.max,
+          'Storefront Visitor'
+        ),
+        frameName: clampString(input.frameName, FIELD_LIMITS.frameName.max, 'Studio Collection'),
+        framePrice: Math.min(FIELD_LIMITS.price.max, Math.max(0, Number(input.framePrice) || 0)),
+        message: clampString(
+          input.message,
+          FIELD_LIMITS.message.max,
+          `Inquiry for ${input.frameName} at AINAK Gandhi Chowk.`
+        ),
+        status: 'Awaiting Reply',
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, 'leads');
+    }
+  }, []);
+
+  const toggleLeadStatus = useCallback(
+    async (leadId: string, currentStatus: 'Awaiting Reply' | 'Replied') => {
+      const nextStatus = currentStatus === 'Awaiting Reply' ? 'Replied' : 'Awaiting Reply';
+      try {
+        await updateDoc(doc(db, 'leads', leadId), {
+          status: nextStatus,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `leads/${leadId}`);
+      }
+    },
+    []
+  );
+
+  const seedSignatureCatalog = useCallback(async () => {
+    try {
+      const batch = writeBatch(db);
+      for (const frame of INITIAL_STUDIO_STATE.frames) {
+        batch.set(doc(db, 'frames', frame.id), {
+          sku: sanitizeSku(frame.sku),
+          name: clampString(frame.name, FIELD_LIMITS.frameName.max),
+          price: frame.price,
+          stock: Math.floor(frame.stock),
+          categories: frame.categories,
+          categoryLabel: clampString(frame.categoryLabel, FIELD_LIMITS.categoryLabel.max),
+          materialSubtitle: clampString(frame.materialSubtitle, FIELD_LIMITS.materialSubtitle.max),
+          cardSummary: clampString(frame.cardSummary, FIELD_LIMITS.cardSummary.max),
+          description: clampString(frame.description, FIELD_LIMITS.description.max),
+          specs: clampString(frame.specs, FIELD_LIMITS.specs.max),
+          imageUrl: sanitizeImageUrl(frame.imageUrl, STUDIO_IMAGES.heroAtelier),
+          imageAlt: clampString(frame.imageAlt, FIELD_LIMITS.imageAlt.max),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'frames');
+    }
+  }, []);
+
+  const seedSampleQueueAndLeads = useCallback(async () => {
+    try {
+      const batch = writeBatch(db);
+      for (const appt of INITIAL_STUDIO_STATE.appointments) {
+        batch.set(doc(db, 'appointments', appt.id), {
+          slot: appt.slot,
+          patronName: appt.patronName,
+          service: appt.service,
+          phone: appt.phone,
+          status: appt.status,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      for (const lead of INITIAL_STUDIO_STATE.leads) {
+        batch.set(doc(db, 'leads', lead.id), {
+          patronName: lead.patronName,
+          frameName: lead.frameName,
+          framePrice: lead.framePrice,
+          message: lead.message,
+          status: lead.status,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'appointments');
+    }
+  }, []);
+
+  const value = useMemo<StudioContextValue>(
+    () => ({
+      user,
+      authReady,
+      isAdmin,
+      adminCheckPending,
+      authError,
+      signInAsAdmin,
+      signOutAdmin,
+      frames,
+      framesLoading,
+      framesError,
+      appointments,
+      appointmentsLoading,
+      leads,
+      leadsLoading,
+      addFrame,
+      adjustFrameStock,
+      removeFrame,
+      addAppointment,
+      cycleAppointmentStatus,
+      removeAppointment,
+      addLead,
+      toggleLeadStatus,
+      seedSignatureCatalog,
+      seedSampleQueueAndLeads,
+    }),
+    [
+      user,
+      authReady,
+      isAdmin,
+      adminCheckPending,
+      authError,
+      signInAsAdmin,
+      signOutAdmin,
+      frames,
+      framesLoading,
+      framesError,
+      appointments,
+      appointmentsLoading,
+      leads,
+      leadsLoading,
+      addFrame,
+      adjustFrameStock,
+      removeFrame,
+      addAppointment,
+      cycleAppointmentStatus,
+      removeAppointment,
+      addLead,
+      toggleLeadStatus,
+      seedSignatureCatalog,
+      seedSampleQueueAndLeads,
+    ]
+  );
+
+  return <StudioContext.Provider value={value}>{children}</StudioContext.Provider>;
+}
+
+export function useStudio(): StudioContextValue {
+  const ctx = useContext(StudioContext);
+  if (!ctx) {
+    throw new Error('useStudio must be used within a StudioProvider');
+  }
+  return ctx;
+}

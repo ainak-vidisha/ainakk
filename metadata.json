@@ -1,0 +1,6 @@
+{
+  "name": "AINAK — The Complete Eyewear Studio",
+  "description": "Luxury eyewear storefront and studio inventory admin backend for AINAK, Vidisha.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

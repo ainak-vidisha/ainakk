@@ -1,0 +1,297 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Core Identity & Validation Primitives ---
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'gamerzinfo72@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidImageUrl(url) {
+      return isValidBoundedString(url, 1, 1000) && (url.matches('^https://.+') || url.matches('^/.+'));
+    }
+
+    // --- Entity Validation Blueprints ---
+
+    function isValidFrame(data) {
+      return data.keys().hasAll([
+        'sku',
+        'name',
+        'price',
+        'stock',
+        'categories',
+        'categoryLabel',
+        'materialSubtitle',
+        'cardSummary',
+        'description',
+        'specs',
+        'imageUrl',
+        'imageAlt',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'sku',
+        'name',
+        'price',
+        'stock',
+        'categories',
+        'categoryLabel',
+        'materialSubtitle',
+        'cardSummary',
+        'description',
+        'specs',
+        'imageUrl',
+        'imageAlt',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidBoundedString(data.sku, 1, 32) &&
+      data.sku.matches('^[A-Z0-9-]+$') &&
+      isValidBoundedString(data.name, 1, 80) &&
+      data.price is number && data.price >= 0 && data.price <= 500000 &&
+      data.stock is int && data.stock >= 0 && data.stock <= 10000 &&
+      data.categories is list &&
+      data.categories.size() >= 1 &&
+      data.categories.size() <= 3 &&
+      data.categories[0] is string &&
+      data.categories.hasOnly(['optical', 'sunglasses', 'titanium']) &&
+      isValidBoundedString(data.categoryLabel, 1, 60) &&
+      isValidBoundedString(data.materialSubtitle, 1, 100) &&
+      isValidBoundedString(data.cardSummary, 1, 140) &&
+      isValidBoundedString(data.description, 1, 500) &&
+      isValidBoundedString(data.specs, 1, 140) &&
+      isValidImageUrl(data.imageUrl) &&
+      isValidBoundedString(data.imageAlt, 1, 180) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAppointment(data) {
+      return data.keys().hasAll([
+        'slot',
+        'patronName',
+        'service',
+        'phone',
+        'status',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'slot',
+        'patronName',
+        'service',
+        'phone',
+        'status',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidBoundedString(data.slot, 1, 40) &&
+      isValidBoundedString(data.patronName, 1, 80) &&
+      isValidBoundedString(data['service'], 1, 80) &&
+      isValidBoundedString(data.phone, 6, 24) &&
+      data.phone.matches('^[0-9+()\\s-]+$') &&
+      data.status is string &&
+      data.status in ['Pending', 'Checked In', 'Completed'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidLead(data) {
+      return data.keys().hasAll([
+        'patronName',
+        'frameName',
+        'framePrice',
+        'message',
+        'status',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'patronName',
+        'frameName',
+        'framePrice',
+        'message',
+        'status',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidBoundedString(data.patronName, 1, 80) &&
+      isValidBoundedString(data.frameName, 1, 80) &&
+      data.framePrice is number && data.framePrice >= 0 && data.framePrice <= 500000 &&
+      isValidBoundedString(data.message, 1, 500) &&
+      data.status is string &&
+      data.status in ['Awaiting Reply', 'Replied'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['email', 'addedBy', 'createdAt']) &&
+      data.keys().hasOnly(['email', 'addedBy', 'createdAt']) &&
+      isValidBoundedString(data.email, 3, 120) &&
+      isValidBoundedString(data.addedBy, 1, 128) &&
+      data.createdAt is timestamp;
+    }
+
+    // --- Public Catalog: /frames/{frameId} ---
+    match /frames/{frameId} {
+      allow get: if isValidId(frameId);
+      allow list: if true;
+
+      allow create: if isSignedIn() &&
+        isValidId(frameId) &&
+        isValidFrame(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isSignedIn() &&
+        isValidId(frameId) &&
+        isValidFrame(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'sku',
+            'name',
+            'price',
+            'stock',
+            'categories',
+            'categoryLabel',
+            'materialSubtitle',
+            'cardSummary',
+            'description',
+            'specs',
+            'imageUrl',
+            'imageAlt',
+            'updatedAt'
+          ])
+        ) &&
+        isAdmin();
+
+      allow delete: if isSignedIn() &&
+        isValidId(frameId) &&
+        isAdmin();
+    }
+
+    // --- Private PII Queue: /appointments/{appointmentId} ---
+    match /appointments/{appointmentId} {
+      allow get: if isSignedIn() && isValidId(appointmentId) && isAdmin();
+      allow list: if isSignedIn() && isAdmin();
+
+      allow create: if isValidId(appointmentId) &&
+        isValidAppointment(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().status == 'Pending' ||
+          (isAdmin() && incoming().status in ['Pending', 'Checked In', 'Completed'])
+        );
+
+      allow update: if isSignedIn() &&
+        isValidId(appointmentId) &&
+        isValidAppointment(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'slot',
+            'patronName',
+            'service',
+            'phone',
+            'status',
+            'updatedAt'
+          ])
+        ) &&
+        isAdmin();
+
+      allow delete: if isSignedIn() &&
+        isValidId(appointmentId) &&
+        isAdmin();
+    }
+
+    // --- Private Concierge Leads: /leads/{leadId} ---
+    match /leads/{leadId} {
+      allow get: if isSignedIn() && isValidId(leadId) && isAdmin();
+      allow list: if isSignedIn() && isAdmin();
+
+      allow create: if isValidId(leadId) &&
+        isValidLead(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().status == 'Awaiting Reply';
+
+      allow update: if isSignedIn() &&
+        isValidId(leadId) &&
+        isValidLead(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        isAdmin();
+
+      allow delete: if isSignedIn() &&
+        isValidId(leadId) &&
+        isAdmin();
+    }
+
+    // --- RBAC Admin Registry: /admins/{adminUid} ---
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isBootstrappedAdmin());
+      allow list: if isSignedIn() && isBootstrappedAdmin();
+
+      allow create: if isSignedIn() &&
+        isValidId(adminUid) &&
+        isValidAdminRecord(incoming()) &&
+        incoming().addedBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        isBootstrappedAdmin();
+
+      allow update: if false;
+
+      allow delete: if isSignedIn() &&
+        isValidId(adminUid) &&
+        isBootstrappedAdmin();
+    }
+  }
+}
