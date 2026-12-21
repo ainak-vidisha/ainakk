@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useStudio } from '../context/StudioContext';
+import { AVAILABLE_TIME_SLOTS } from '../data/seed';
 import { isValidPhone } from '../lib/validation';
 
 interface WalkInModalProps {
@@ -12,7 +13,7 @@ export function WalkInModal({ open, onClose }: WalkInModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const { addAppointment } = useStudio();
   const [name, setName] = useState('');
-  const [slot, setSlot] = useState('6:15 PM');
+  const [slot, setSlot] = useState<string>('6:00 PM');
   const [phone, setPhone] = useState('');
   const [service, setService] = useState('Walk-In Refraction');
   const [submitting, setSubmitting] = useState(false);
@@ -55,7 +56,7 @@ export function WalkInModal({ open, onClose }: WalkInModalProps) {
       });
 
       setName('');
-      setSlot('6:15 PM');
+      setSlot('6:00 PM');
       setPhone('');
       setService('Walk-In Refraction');
       onClose();
@@ -125,15 +126,18 @@ export function WalkInModal({ open, onClose }: WalkInModalProps) {
             >
               Time Slot
             </label>
-            <input
+            <select
               id="walkin-slot"
-              type="text"
-              required
-              maxLength={40}
               value={slot}
               onChange={(e) => setSlot(e.target.value)}
               className="w-full bg-surface-container-low border border-outline-variant px-4 py-2 font-body text-body-md text-on-surface tabular-nums focus:border-primary focus:outline-none"
-            />
+            >
+              {AVAILABLE_TIME_SLOTS.map((time) => (
+                <option key={time} value={time}>
+                  {time}
+                </option>
+              ))}
+            </select>
           </div>
           <div>
             <label

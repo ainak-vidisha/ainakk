@@ -1,6 +1,7 @@
 import {
   onAuthStateChanged,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   type User,
 } from 'firebase/auth';
@@ -334,11 +335,51 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (error) {
+      const code =
+        error && typeof error === 'object' && 'code' in error
+          ? String((error as { code?: unknown }).code ?? '')
+          : '';
       const msg = error instanceof Error ? error.message : String(error);
-      if (msg.includes('popup-closed-by-user') || msg.includes('cancelled-popup-request')) {
+
+      if (
+        code === 'auth/popup-closed-by-user' ||
+        code === 'auth/cancelled-popup-request' ||
+        msg.includes('popup-closed-by-user') ||
+        msg.includes('cancelled-popup-request')
+      ) {
         return;
       }
-      setAuthError('Sign-in could not be completed. Please try again.');
+
+      if (code === 'auth/unauthorized-domain' || msg.includes('unauthorized-domain')) {
+        setAuthError(
+          `Domain "${window.location.hostname}" is not authorized in Firebase Auth. Add it under Firebase Console → Authentication → Settings → Authorized domains.`
+        );
+        return;
+      }
+
+      if (code === 'auth/popup-blocked' || msg.includes('popup-blocked')) {
+        if (window.self === window.top) {
+          try {
+            await signInWithRedirect(auth, googleProvider);
+            return;
+          } catch {
+            // Fall through to helpful error message
+          }
+        }
+        setAuthError('Sign-in popup was blocked by your browser. Please allow popups and try again.');
+        return;
+      }
+
+      if (code === 'auth/operation-not-allowed' || msg.includes('operation-not-allowed')) {
+        setAuthError('Google Sign-In is disabled in Firebase Console. Enable Google under Authentication → Sign-in method.');
+        return;
+      }
+
+      setAuthError(
+        code
+          ? `Sign-in failed (${code}). Please try again.`
+          : 'Sign-in could not be completed. Please try again.'
+      );
     }
   }, []);
 

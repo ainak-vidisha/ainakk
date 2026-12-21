@@ -28,7 +28,28 @@ export const STUDIO_IMAGES = {
     'https://lh3.googleusercontent.com/aida/ALJJyrCaNNDEzKv5a7ZOV9anbnXP_Vj4aUm8U3pQlerXPEdEXembC5LL-uk6Z6kIZ9TygmyBy8UsTGTtGx3eMtLzUe3PCIwAJ7ih46zz5p4qndMv66bt71ehXwEdos5VOdfSYWrZxUQ9pFC5noVLPL8-UQHUuOEOh_5k82W28MKSmnXpO3fgnQV85vYo6L_l99moOjJCWNFDlwBy8AXl1rS-qVTxfKij6lzIR_C-J2UvCg5gfKbenudR3cuU7A',
 };
 
-export const AVAILABLE_TIME_SLOTS = ['11:30 AM', '2:30 PM', '5:00 PM', '7:30 PM'] as const;
+export const AVAILABLE_TIME_SLOTS = [
+  '11:30 AM',
+  '12:00 PM',
+  '12:30 PM',
+  '1:00 PM',
+  '1:30 PM',
+  '2:00 PM',
+  '2:30 PM',
+  '3:00 PM',
+  '3:30 PM',
+  '4:00 PM',
+  '4:30 PM',
+  '5:00 PM',
+  '5:30 PM',
+  '6:00 PM',
+  '6:30 PM',
+  '7:00 PM',
+  '7:30 PM',
+  '8:00 PM',
+  '8:30 PM',
+  '9:00 PM',
+] as const;
 
 export const PRESET_FRAME_PLATES = [
   { label: 'Brushed Gold Aviator Plate', url: STUDIO_IMAGES.sanchiAviator },

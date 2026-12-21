@@ -13,6 +13,9 @@ import { BookingModal } from './BookingModal';
 import { EditorialImage } from './EditorialImage';
 import { FrameModal } from './FrameModal';
 
+// Toggle to true to show the Collections nav link, CTA, and Signature Frames gallery again.
+const SHOW_COLLECTIONS = false;
+
 const FILTER_OPTIONS: { id: FrameFilterCategory; label: string }[] = [
   { id: 'all', label: 'All Frames' },
   { id: 'optical', label: 'Optical' },
@@ -46,21 +49,23 @@ export function StorefrontView() {
           <div className="grid grid-cols-3 items-center gap-3 md:gap-4">
             {/* Left Navigation Links */}
             <nav aria-label="Primary sections" className="flex items-center gap-4 lg:gap-6">
-              <a
-                href="#collections"
-                className="font-label text-label-sm uppercase text-on-surface hover:text-primary transition-colors whitespace-nowrap shrink-0"
-              >
-                Collections
-              </a>
+              {SHOW_COLLECTIONS && (
+                <a
+                  href="#collections"
+                  className="font-label text-label-sm uppercase text-on-surface hover:text-primary transition-colors whitespace-nowrap shrink-0"
+                >
+                  Collections
+                </a>
+              )}
               <a
                 href="#eye-exam"
-                className="hidden md:inline-block font-label text-label-sm uppercase text-on-surface hover:text-primary transition-colors whitespace-nowrap shrink-0"
+                className="font-label text-label-sm uppercase text-on-surface hover:text-primary transition-colors whitespace-nowrap shrink-0"
               >
                 Eye Exam
               </a>
               <a
                 href="#atelier"
-                className="hidden lg:inline-block font-label text-label-sm uppercase text-on-surface hover:text-primary transition-colors whitespace-nowrap shrink-0"
+                className="hidden md:inline-block font-label text-label-sm uppercase text-on-surface hover:text-primary transition-colors whitespace-nowrap shrink-0"
               >
                 Vidisha Studio
               </a>
@@ -72,7 +77,7 @@ export function StorefrontView() {
                 AINAK
               </span>
               <span className="hidden sm:block font-label text-label-sm uppercase text-on-surface-variant mt-1 whitespace-nowrap">
-                Vidisha · Est. 2023
+                Vidisha
               </span>
             </a>
 
@@ -135,13 +140,15 @@ export function StorefrontView() {
                   <span className="font-label text-label-lg">Book Eye Test</span>
                 </button>
 
-                <a
-                  href="#collections"
-                  className="inline-flex items-center justify-center gap-2 rounded-full border border-primary bg-surface-container-low text-on-surface px-6 py-3 transition-colors hover:bg-surface-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary whitespace-nowrap shrink-0"
-                >
-                  <Glasses className="w-4 h-4 text-primary" aria-hidden="true" />
-                  <span className="font-label text-label-lg">Browse Collection</span>
-                </a>
+                {SHOW_COLLECTIONS && (
+                  <a
+                    href="#collections"
+                    className="inline-flex items-center justify-center gap-2 rounded-full border border-primary bg-surface-container-low text-on-surface px-6 py-3 transition-colors hover:bg-surface-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary whitespace-nowrap shrink-0"
+                  >
+                    <Glasses className="w-4 h-4 text-primary" aria-hidden="true" />
+                    <span className="font-label text-label-lg">Browse Collection</span>
+                  </a>
+                )}
               </div>
 
               {/* Quiet Studio Metadata Strip */}
@@ -239,7 +246,8 @@ export function StorefrontView() {
           </div>
         </section>
 
-        {/* Band 3: Curated Frame Showcase with Hairline Arch Keyline Cards */}
+        {/* Band 3: Curated Frame Showcase with Hairline Arch Keyline Cards (hidden via SHOW_COLLECTIONS flag) */}
+        {SHOW_COLLECTIONS && (
         <section id="collections" className="max-w-7xl mx-auto px-4 md:px-10 py-20">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8 pb-6 border-b border-outline-variant">
             <div>
@@ -412,6 +420,7 @@ export function StorefrontView() {
             </div>
           )}
         </section>
+        )}
 
         {/* Band 4: Deep Brushed-Bronze Eye Exam & Studio Booking Band */}
         <section id="eye-exam" className="bg-primary text-on-primary">
@@ -454,7 +463,7 @@ export function StorefrontView() {
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2">
                     {AVAILABLE_TIME_SLOTS.map((slot) => {
                       const active = selectedSlot === slot;
                       return (
@@ -463,7 +472,7 @@ export function StorefrontView() {
                           type="button"
                           aria-pressed={active}
                           onClick={() => setSelectedSlot(slot)}
-                          className={`rounded-full px-3 py-2 font-label text-label-sm transition-colors tabular-nums cursor-pointer whitespace-nowrap ${
+                          className={`rounded-full px-2 py-2 font-label text-label-sm transition-colors tabular-nums cursor-pointer whitespace-nowrap ${
                             active
                               ? 'bg-surface text-on-surface'
                               : 'border border-on-primary/40 text-on-primary hover:bg-on-primary hover:text-primary'
