@@ -97,7 +97,7 @@ export function WalkInModal({ open, onClose }: WalkInModalProps) {
           </h2>
           <p className="font-body text-body-sm text-on-surface-variant">
             {isFutureDate
-              ? `Saves patron to Potential Customers for ${formatBookingDate(date)}.`
+              ? `Schedules patron in Future Checkups for ${formatBookingDate(date)}.`
               : "Assigns patron to today's Gandhi Chowk refraction queue."}
           </p>
         </div>
@@ -234,7 +234,7 @@ export function WalkInModal({ open, onClose }: WalkInModalProps) {
             {submitting
               ? 'Saving...'
               : isFutureDate
-                ? 'Save Potential Customer'
+                ? 'Schedule Checkup'
                 : "Add to Today's Queue"}
           </button>
         </footer>

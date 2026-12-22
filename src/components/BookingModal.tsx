@@ -20,7 +20,7 @@ const SERVICE_OPTIONS = [
 ];
 
 interface BookingConfirmation {
-  destination: 'appointments' | 'potentialCustomers';
+  destination: 'appointments' | 'futureAppointments';
   appointmentDate: string;
   slot: string;
 }

@@ -166,9 +166,9 @@
         "updatedAt"
       ]
     },
-    "PotentialCustomer": {
-      "title": "Potential Customer (Upcoming Booking)",
-      "description": "Future-date eye exam bookings stored separately from today's queue for CRM follow-up. Admin-only read/list/update/delete; public create strictly as Scheduled.",
+    "FutureAppointment": {
+      "title": "Future Scheduled Eye Exam",
+      "description": "Future-date eye exam bookings kept separate from today's active queue. Admin-only read/list/update/delete; public create strictly as Scheduled.",
       "type": "object",
       "properties": {
         "appointmentDate": {
@@ -213,6 +213,77 @@
       },
       "required": [
         "appointmentDate",
+        "slot",
+        "patronName",
+        "service",
+        "phone",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PotentialCustomer": {
+      "title": "Potential Customer (Completed Eye Checkup)",
+      "description": "Automatically populated whenever an eye checkup is marked Completed. Stores eye prescription numbers for sales follow-up. Strictly admin-only.",
+      "type": "object",
+      "properties": {
+        "checkupDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "slot": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "patronName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "service": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 24,
+          "pattern": "^[0-9+()\\s-]+$"
+        },
+        "rightEye": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "leftEye": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "prescriptionNotes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "status": {
+          "type": "string",
+          "enum": ["New Lead", "Contacted", "Converted"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "checkupDate",
         "slot",
         "patronName",
         "service",
@@ -370,9 +441,13 @@
       "schema": { "$ref": "#/entities/Appointment" },
       "description": "Private today's eye-test queue containing PII. Public visitors can only create Pending bookings; verified admins manage the queue."
     },
+    "/futureAppointments/{appointmentId}": {
+      "schema": { "$ref": "#/entities/FutureAppointment" },
+      "description": "Separate database collection storing future-date scheduled eye exams. Admin-only read/list/update/delete; public create strictly as Scheduled."
+    },
     "/potentialCustomers/{customerId}": {
       "schema": { "$ref": "#/entities/PotentialCustomer" },
-      "description": "Separate database collection storing future-date bookings and potential customers' contact data. Admin-only read/list/update/delete; public create strictly as Scheduled."
+      "description": "Completed eye checkups moved automatically from today's queue with prescription numbers. Strictly admin-only."
     },
     "/leads/{leadId}": {
       "schema": { "$ref": "#/entities/WhatsAppLead" },

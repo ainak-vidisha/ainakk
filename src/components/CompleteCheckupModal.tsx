@@ -2,55 +2,69 @@ import { X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useStudio } from '../context/StudioContext';
 import { FIELD_LIMITS } from '../lib/validation';
-import type { EyeTestAppointment } from '../types';
+import type { EyeTestAppointment, PotentialCustomer } from '../types';
 
 interface CompleteCheckupModalProps {
   appointment: EyeTestAppointment | null;
+  potentialCustomer?: PotentialCustomer | null;
   onClose: () => void;
 }
 
-export function CompleteCheckupModal({ appointment, onClose }: CompleteCheckupModalProps) {
+export function CompleteCheckupModal({
+  appointment,
+  potentialCustomer = null,
+  onClose,
+}: CompleteCheckupModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const { completeCheckup } = useStudio();
+  const { completeCheckup, updatePotentialCustomerRx } = useStudio();
   const [rightEye, setRightEye] = useState('');
   const [leftEye, setLeftEye] = useState('');
   const [prescriptionNotes, setPrescriptionNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const activeRecord = appointment ?? potentialCustomer;
+  const isEditingCustomer = !appointment && Boolean(potentialCustomer);
+
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
 
-    if (appointment) {
-      setRightEye(appointment.rightEye ?? '');
-      setLeftEye(appointment.leftEye ?? '');
-      setPrescriptionNotes(appointment.prescriptionNotes ?? '');
+    if (activeRecord) {
+      setRightEye(activeRecord.rightEye ?? '');
+      setLeftEye(activeRecord.leftEye ?? '');
+      setPrescriptionNotes(activeRecord.prescriptionNotes ?? '');
       setErrorMsg(null);
       setSubmitting(false);
       if (!dialog.open) dialog.showModal();
     } else if (dialog.open) {
       dialog.close();
     }
-  }, [appointment]);
+  }, [activeRecord]);
 
-  if (!appointment) return null;
-
-  const isAlreadyCompleted = appointment.status === 'Completed';
+  if (!activeRecord) return null;
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
     setSubmitting(true);
     try {
-      await completeCheckup(appointment.id, {
-        rightEye,
-        leftEye,
-        prescriptionNotes,
-      });
+      if (appointment) {
+        await completeCheckup(appointment, {
+          rightEye,
+          leftEye,
+          prescriptionNotes,
+        });
+      } else if (potentialCustomer) {
+        await updatePotentialCustomerRx(potentialCustomer.id, {
+          rightEye,
+          leftEye,
+          prescriptionNotes,
+        });
+      }
       onClose();
     } catch {
-      setErrorMsg('Unable to save eye number and complete checkup. Please retry.');
+      setErrorMsg('Unable to save eye number. Please retry.');
     } finally {
       setSubmitting(false);
     }
@@ -69,10 +83,10 @@ export function CompleteCheckupModal({ appointment, onClose }: CompleteCheckupMo
       <header className="flex items-start justify-between gap-4 pb-4 border-b border-outline-variant mb-6">
         <div>
           <h2 id="checkup-modal-title" className="font-headline text-headline-md text-on-surface">
-            {isAlreadyCompleted ? 'Update Eye Prescription' : 'Finish Checkup & Eye Number'}
+            {isEditingCustomer ? 'Update Eye Prescription' : 'Finish Checkup & Eye Number'}
           </h2>
           <p className="font-body text-body-sm text-on-surface-variant">
-            {appointment.patronName} · {appointment.slot} · {appointment.phone}
+            {activeRecord.patronName} · {activeRecord.slot} · {activeRecord.phone}
           </p>
         </div>
         <button
@@ -86,6 +100,14 @@ export function CompleteCheckupModal({ appointment, onClose }: CompleteCheckupMo
       </header>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        {!isEditingCustomer && (
+          <p className="font-body text-body-sm text-on-surface-variant bg-surface-container-low border border-outline-variant px-4 py-2.5">
+            Marking this checkup complete automatically moves the patron to{' '}
+            <strong className="text-on-surface">Potential Customers</strong> with their saved eye
+            number.
+          </p>
+        )}
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label
@@ -163,9 +185,9 @@ export function CompleteCheckupModal({ appointment, onClose }: CompleteCheckupMo
           >
             {submitting
               ? 'Saving...'
-              : isAlreadyCompleted
+              : isEditingCustomer
                 ? 'Save Eye Number'
-                : 'Mark Finished & Save'}
+                : 'Complete & Move to Potential'}
           </button>
         </footer>
       </form>

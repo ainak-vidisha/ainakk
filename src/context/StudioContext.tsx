@@ -50,12 +50,14 @@ import {
 } from '../lib/validation';
 import type {
   AppointmentStatus,
+  CustomerVisit,
   EyeTestAppointment,
   EyewearFrame,
   FrameFilterCategory,
+  FutureAppointment,
+  FutureAppointmentStatus,
   PotentialCustomer,
   PotentialCustomerStatus,
-  CustomerVisit,
   VisitStatus,
   VisitType,
   WhatsAppLead,
@@ -82,7 +84,7 @@ interface AddAppointmentInput {
 }
 
 interface AddAppointmentResult {
-  destination: 'appointments' | 'potentialCustomers';
+  destination: 'appointments' | 'futureAppointments';
   appointmentDate: string;
 }
 
@@ -123,6 +125,9 @@ interface StudioContextValue {
   appointments: EyeTestAppointment[];
   appointmentsLoading: boolean;
 
+  futureAppointments: FutureAppointment[];
+  futureAppointmentsLoading: boolean;
+
   potentialCustomers: PotentialCustomer[];
   potentialCustomersLoading: boolean;
 
@@ -137,17 +142,26 @@ interface StudioContextValue {
   adjustFrameStock: (frameId: string, currentStock: number, delta: number) => Promise<void>;
   removeFrame: (frameId: string) => Promise<void>;
   addAppointment: (input: AddAppointmentInput) => Promise<AddAppointmentResult>;
-  cycleAppointmentStatus: (appointmentId: string, currentStatus: AppointmentStatus) => Promise<void>;
+  cycleAppointmentStatus: (appointment: EyeTestAppointment) => Promise<void>;
   completeCheckup: (
-    appointmentId: string,
+    appointment: EyeTestAppointment,
     rx: { rightEye: string; leftEye: string; prescriptionNotes: string }
   ) => Promise<void>;
   removeAppointment: (appointmentId: string) => Promise<void>;
+  cycleFutureAppointmentStatus: (
+    appointmentId: string,
+    currentStatus: FutureAppointmentStatus
+  ) => Promise<void>;
+  promoteFutureAppointmentToToday: (appointment: FutureAppointment) => Promise<void>;
+  removeFutureAppointment: (appointmentId: string) => Promise<void>;
   cyclePotentialCustomerStatus: (
     customerId: string,
     currentStatus: PotentialCustomerStatus
   ) => Promise<void>;
-  promotePotentialCustomerToToday: (customer: PotentialCustomer) => Promise<void>;
+  updatePotentialCustomerRx: (
+    customerId: string,
+    rx: { rightEye: string; leftEye: string; prescriptionNotes: string }
+  ) => Promise<void>;
   removePotentialCustomer: (customerId: string) => Promise<void>;
   addVisit: (input: VisitInput) => Promise<void>;
   updateVisit: (visitId: string, input: VisitInput) => Promise<void>;
@@ -196,6 +210,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
 
   const [appointments, setAppointments] = useState<EyeTestAppointment[]>([]);
   const [appointmentsLoading, setAppointmentsLoading] = useState(false);
+
+  const [futureAppointments, setFutureAppointments] = useState<FutureAppointment[]>([]);
+  const [futureAppointmentsLoading, setFutureAppointmentsLoading] = useState(false);
 
   const [potentialCustomers, setPotentialCustomers] = useState<PotentialCustomer[]>([]);
   const [potentialCustomersLoading, setPotentialCustomersLoading] = useState(false);
@@ -297,14 +314,16 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     return unsubscribe;
   }, []);
 
-  // 3. Admin-only live listeners (/appointments, /potentialCustomers, /leads) — strictly gated on authReady && isAdmin
+  // 3. Admin-only live listeners (/appointments, /futureAppointments, /potentialCustomers, /visits, /leads) — strictly gated on authReady && isAdmin
   useEffect(() => {
     if (!authReady || !isAdmin) {
       setAppointments([]);
+      setFutureAppointments([]);
       setPotentialCustomers([]);
       setVisits([]);
       setLeads([]);
       setAppointmentsLoading(false);
+      setFutureAppointmentsLoading(false);
       setPotentialCustomersLoading(false);
       setVisitsLoading(false);
       setLeadsLoading(false);
@@ -312,6 +331,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     }
 
     setAppointmentsLoading(true);
+    setFutureAppointmentsLoading(true);
     setPotentialCustomersLoading(true);
     setVisitsLoading(true);
     setLeadsLoading(true);
@@ -321,9 +341,14 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       orderBy('createdAt', 'desc'),
       limit(100)
     );
+    const futureAppointmentsQuery = query(
+      collection(db, 'futureAppointments'),
+      orderBy('appointmentDate', 'asc'),
+      limit(200)
+    );
     const potentialCustomersQuery = query(
       collection(db, 'potentialCustomers'),
-      orderBy('appointmentDate', 'asc'),
+      orderBy('createdAt', 'desc'),
       limit(200)
     );
     const visitsQuery = query(
@@ -371,12 +396,12 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       }
     );
 
-    const unsubPotential = onSnapshot(
-      potentialCustomersQuery,
+    const unsubFuture = onSnapshot(
+      futureAppointmentsQuery,
       (snapshot) => {
-        const next: PotentialCustomer[] = snapshot.docs.map((docSnap) => {
+        const next: FutureAppointment[] = snapshot.docs.map((docSnap) => {
           const data = docSnap.data();
-          const status: PotentialCustomerStatus =
+          const status: FutureAppointmentStatus =
             data.status === 'Confirmed' || data.status === 'Cancelled'
               ? data.status
               : 'Scheduled';
@@ -387,6 +412,39 @@ export function StudioProvider({ children }: { children: ReactNode }) {
             patronName: String(data.patronName ?? ''),
             service: String(data.service ?? ''),
             phone: String(data.phone ?? ''),
+            status,
+            createdAt: timestampToIso(data.createdAt),
+          };
+        });
+        setFutureAppointments(next);
+        setFutureAppointmentsLoading(false);
+      },
+      (error) => {
+        setFutureAppointmentsLoading(false);
+        handleFirestoreError(error, OperationType.LIST, 'futureAppointments');
+      }
+    );
+
+    const unsubPotential = onSnapshot(
+      potentialCustomersQuery,
+      (snapshot) => {
+        const next: PotentialCustomer[] = snapshot.docs.map((docSnap) => {
+          const data = docSnap.data();
+          const status: PotentialCustomerStatus =
+            data.status === 'Contacted' || data.status === 'Converted'
+              ? data.status
+              : 'New Lead';
+          return {
+            id: docSnap.id,
+            checkupDate: String(data.checkupDate ?? data.appointmentDate ?? ''),
+            slot: String(data.slot ?? ''),
+            patronName: String(data.patronName ?? ''),
+            service: String(data.service ?? ''),
+            phone: String(data.phone ?? ''),
+            rightEye: typeof data.rightEye === 'string' ? data.rightEye : undefined,
+            leftEye: typeof data.leftEye === 'string' ? data.leftEye : undefined,
+            prescriptionNotes:
+              typeof data.prescriptionNotes === 'string' ? data.prescriptionNotes : undefined,
             status,
             createdAt: timestampToIso(data.createdAt),
           };
@@ -469,6 +527,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
 
     return () => {
       unsubAppts();
+      unsubFuture();
       unsubPotential();
       unsubVisits();
       unsubLeads();
@@ -649,56 +708,82 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       }
 
       try {
-        await addDoc(collection(db, 'potentialCustomers'), {
+        await addDoc(collection(db, 'futureAppointments'), {
           ...commonPayload,
           status: 'Scheduled',
         });
-        return { destination: 'potentialCustomers', appointmentDate: targetDate };
+        return { destination: 'futureAppointments', appointmentDate: targetDate };
       } catch (error) {
-        handleFirestoreError(error, OperationType.CREATE, 'potentialCustomers');
+        handleFirestoreError(error, OperationType.CREATE, 'futureAppointments');
       }
     },
     [isAdmin]
   );
 
-  const cycleAppointmentStatus = useCallback(
-    async (appointmentId: string, currentStatus: AppointmentStatus) => {
-      const nextStatus: AppointmentStatus =
-        currentStatus === 'Pending'
-          ? 'Checked In'
-          : currentStatus === 'Checked In'
-            ? 'Completed'
-            : 'Pending';
+  const completeCheckup = useCallback(
+    async (
+      appointment: EyeTestAppointment,
+      rx: { rightEye: string; leftEye: string; prescriptionNotes: string }
+    ) => {
+      const today = getTodayLocalDateISO();
+      const checkupDate =
+        appointment.appointmentDate && isValidDateISO(appointment.appointmentDate)
+          ? appointment.appointmentDate
+          : today;
+      const rightEye = clampString(rx.rightEye, FIELD_LIMITS.rightEye.max);
+      const leftEye = clampString(rx.leftEye, FIELD_LIMITS.leftEye.max);
+      const prescriptionNotes = clampString(
+        rx.prescriptionNotes,
+        FIELD_LIMITS.prescriptionNotes.max
+      );
+
       try {
-        await updateDoc(doc(db, 'appointments', appointmentId), {
-          status: nextStatus,
+        const batch = writeBatch(db);
+        const customerRef = doc(collection(db, 'potentialCustomers'));
+        batch.set(customerRef, {
+          checkupDate,
+          slot: clampString(appointment.slot, FIELD_LIMITS.slot.max, '5:00 PM'),
+          patronName: clampString(appointment.patronName, FIELD_LIMITS.patronName.max),
+          service: clampString(appointment.service, FIELD_LIMITS.service.max, 'Digital Refraction'),
+          phone: sanitizePhone(appointment.phone),
+          rightEye,
+          leftEye,
+          prescriptionNotes,
+          status: 'New Lead',
+          createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
+        batch.delete(doc(db, 'appointments', appointment.id));
+        await batch.commit();
       } catch (error) {
-        handleFirestoreError(error, OperationType.UPDATE, `appointments/${appointmentId}`);
+        handleFirestoreError(error, OperationType.WRITE, `appointments/${appointment.id}`);
       }
     },
     []
   );
 
-  const completeCheckup = useCallback(
-    async (
-      appointmentId: string,
-      rx: { rightEye: string; leftEye: string; prescriptionNotes: string }
-    ) => {
+  const cycleAppointmentStatus = useCallback(
+    async (appointment: EyeTestAppointment) => {
+      if (appointment.status === 'Checked In') {
+        await completeCheckup(appointment, {
+          rightEye: appointment.rightEye ?? '',
+          leftEye: appointment.leftEye ?? '',
+          prescriptionNotes: appointment.prescriptionNotes ?? '',
+        });
+        return;
+      }
+      const nextStatus: AppointmentStatus =
+        appointment.status === 'Pending' ? 'Checked In' : 'Pending';
       try {
-        await updateDoc(doc(db, 'appointments', appointmentId), {
-          status: 'Completed',
-          rightEye: clampString(rx.rightEye, FIELD_LIMITS.rightEye.max),
-          leftEye: clampString(rx.leftEye, FIELD_LIMITS.leftEye.max),
-          prescriptionNotes: clampString(rx.prescriptionNotes, FIELD_LIMITS.prescriptionNotes.max),
+        await updateDoc(doc(db, 'appointments', appointment.id), {
+          status: nextStatus,
           updatedAt: serverTimestamp(),
         });
       } catch (error) {
-        handleFirestoreError(error, OperationType.UPDATE, `appointments/${appointmentId}`);
+        handleFirestoreError(error, OperationType.UPDATE, `appointments/${appointment.id}`);
       }
     },
-    []
+    [completeCheckup]
   );
 
   const removeAppointment = useCallback(async (appointmentId: string) => {
@@ -709,14 +794,64 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const cyclePotentialCustomerStatus = useCallback(
-    async (customerId: string, currentStatus: PotentialCustomerStatus) => {
-      const nextStatus: PotentialCustomerStatus =
+  const cycleFutureAppointmentStatus = useCallback(
+    async (appointmentId: string, currentStatus: FutureAppointmentStatus) => {
+      const nextStatus: FutureAppointmentStatus =
         currentStatus === 'Scheduled'
           ? 'Confirmed'
           : currentStatus === 'Confirmed'
             ? 'Cancelled'
             : 'Scheduled';
+      try {
+        await updateDoc(doc(db, 'futureAppointments', appointmentId), {
+          status: nextStatus,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `futureAppointments/${appointmentId}`);
+      }
+    },
+    []
+  );
+
+  const promoteFutureAppointmentToToday = useCallback(async (appointment: FutureAppointment) => {
+    const today = getTodayLocalDateISO();
+    try {
+      const batch = writeBatch(db);
+      const newApptRef = doc(collection(db, 'appointments'));
+      batch.set(newApptRef, {
+        slot: clampString(appointment.slot, FIELD_LIMITS.slot.max, '5:00 PM'),
+        patronName: clampString(appointment.patronName, FIELD_LIMITS.patronName.max),
+        service: clampString(appointment.service, FIELD_LIMITS.service.max, 'Digital Refraction'),
+        phone: sanitizePhone(appointment.phone),
+        status: 'Pending',
+        appointmentDate: today,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      batch.delete(doc(db, 'futureAppointments', appointment.id));
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `futureAppointments/${appointment.id}`);
+    }
+  }, []);
+
+  const removeFutureAppointment = useCallback(async (appointmentId: string) => {
+    try {
+      await deleteDoc(doc(db, 'futureAppointments', appointmentId));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `futureAppointments/${appointmentId}`);
+    }
+  }, []);
+
+  const cyclePotentialCustomerStatus = useCallback(
+    async (customerId: string, currentStatus: PotentialCustomerStatus) => {
+      const nextStatus: PotentialCustomerStatus =
+        currentStatus === 'New Lead'
+          ? 'Contacted'
+          : currentStatus === 'Contacted'
+            ? 'Converted'
+            : 'New Lead';
       try {
         await updateDoc(doc(db, 'potentialCustomers', customerId), {
           status: nextStatus,
@@ -729,27 +864,24 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     []
   );
 
-  const promotePotentialCustomerToToday = useCallback(async (customer: PotentialCustomer) => {
-    const today = getTodayLocalDateISO();
-    try {
-      const batch = writeBatch(db);
-      const newApptRef = doc(collection(db, 'appointments'));
-      batch.set(newApptRef, {
-        slot: clampString(customer.slot, FIELD_LIMITS.slot.max, '5:00 PM'),
-        patronName: clampString(customer.patronName, FIELD_LIMITS.patronName.max),
-        service: clampString(customer.service, FIELD_LIMITS.service.max, 'Digital Refraction'),
-        phone: sanitizePhone(customer.phone),
-        status: 'Pending',
-        appointmentDate: today,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-      batch.delete(doc(db, 'potentialCustomers', customer.id));
-      await batch.commit();
-    } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, `potentialCustomers/${customer.id}`);
-    }
-  }, []);
+  const updatePotentialCustomerRx = useCallback(
+    async (
+      customerId: string,
+      rx: { rightEye: string; leftEye: string; prescriptionNotes: string }
+    ) => {
+      try {
+        await updateDoc(doc(db, 'potentialCustomers', customerId), {
+          rightEye: clampString(rx.rightEye, FIELD_LIMITS.rightEye.max),
+          leftEye: clampString(rx.leftEye, FIELD_LIMITS.leftEye.max),
+          prescriptionNotes: clampString(rx.prescriptionNotes, FIELD_LIMITS.prescriptionNotes.max),
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `potentialCustomers/${customerId}`);
+      }
+    },
+    []
+  );
 
   const removePotentialCustomer = useCallback(async (customerId: string) => {
     try {
@@ -962,6 +1094,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       framesError,
       appointments,
       appointmentsLoading,
+      futureAppointments,
+      futureAppointmentsLoading,
       potentialCustomers,
       potentialCustomersLoading,
       visits,
@@ -975,8 +1109,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       cycleAppointmentStatus,
       completeCheckup,
       removeAppointment,
+      cycleFutureAppointmentStatus,
+      promoteFutureAppointmentToToday,
+      removeFutureAppointment,
       cyclePotentialCustomerStatus,
-      promotePotentialCustomerToToday,
+      updatePotentialCustomerRx,
       removePotentialCustomer,
       addVisit,
       updateVisit,
@@ -1000,6 +1137,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       framesError,
       appointments,
       appointmentsLoading,
+      futureAppointments,
+      futureAppointmentsLoading,
       potentialCustomers,
       potentialCustomersLoading,
       visits,
@@ -1013,8 +1152,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       cycleAppointmentStatus,
       completeCheckup,
       removeAppointment,
+      cycleFutureAppointmentStatus,
+      promoteFutureAppointmentToToday,
+      removeFutureAppointment,
       cyclePotentialCustomerStatus,
-      promotePotentialCustomerToToday,
+      updatePotentialCustomerRx,
       removePotentialCustomer,
       addVisit,
       updateVisit,

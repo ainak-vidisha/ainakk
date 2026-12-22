@@ -147,7 +147,7 @@ service cloud.firestore {
       data.updatedAt is timestamp;
     }
 
-    function isValidPotentialCustomer(data) {
+    function isValidFutureAppointment(data) {
       return data.keys().hasAll([
         'appointmentDate',
         'slot',
@@ -176,6 +176,45 @@ service cloud.firestore {
       data.phone.matches('^[0-9+()\\s-]+$') &&
       data.status is string &&
       data.status in ['Scheduled', 'Confirmed', 'Cancelled'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidPotentialCustomer(data) {
+      return data.keys().hasAll([
+        'checkupDate',
+        'slot',
+        'patronName',
+        'service',
+        'phone',
+        'status',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'checkupDate',
+        'slot',
+        'patronName',
+        'service',
+        'phone',
+        'rightEye',
+        'leftEye',
+        'prescriptionNotes',
+        'status',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidDateString(data.checkupDate) &&
+      isValidBoundedString(data.slot, 1, 40) &&
+      isValidBoundedString(data.patronName, 1, 80) &&
+      isValidBoundedString(data['service'], 1, 80) &&
+      isValidBoundedString(data.phone, 6, 24) &&
+      data.phone.matches('^[0-9+()\\s-]+$') &&
+      (!('rightEye' in data) || isValidBoundedString(data.rightEye, 0, 60)) &&
+      (!('leftEye' in data) || isValidBoundedString(data.leftEye, 0, 60)) &&
+      (!('prescriptionNotes' in data) || isValidBoundedString(data.prescriptionNotes, 0, 300)) &&
+      data.status is string &&
+      data.status in ['New Lead', 'Contacted', 'Converted'] &&
       data.createdAt is timestamp &&
       data.updatedAt is timestamp;
     }
@@ -354,13 +393,13 @@ service cloud.firestore {
         isAdmin();
     }
 
-    // --- Separate Potential Customers / Future Bookings DB: /potentialCustomers/{customerId} ---
-    match /potentialCustomers/{customerId} {
-      allow get: if isSignedIn() && isValidId(customerId) && isAdmin();
+    // --- Future Scheduled Eye Checkups: /futureAppointments/{appointmentId} ---
+    match /futureAppointments/{appointmentId} {
+      allow get: if isSignedIn() && isValidId(appointmentId) && isAdmin();
       allow list: if isSignedIn() && isAdmin();
 
-      allow create: if isValidId(customerId) &&
-        isValidPotentialCustomer(incoming()) &&
+      allow create: if isValidId(appointmentId) &&
+        isValidFutureAppointment(incoming()) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
         (
@@ -369,8 +408,8 @@ service cloud.firestore {
         );
 
       allow update: if isSignedIn() &&
-        isValidId(customerId) &&
-        isValidPotentialCustomer(incoming()) &&
+        isValidId(appointmentId) &&
+        isValidFutureAppointment(incoming()) &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
         (
@@ -381,6 +420,51 @@ service cloud.firestore {
             'patronName',
             'service',
             'phone',
+            'status',
+            'updatedAt'
+          ])
+        ) &&
+        isAdmin();
+
+      allow delete: if isSignedIn() &&
+        isValidId(appointmentId) &&
+        isAdmin();
+    }
+
+    // --- Potential Customers (Completed Checkups with Rx): /potentialCustomers/{customerId} ---
+    match /potentialCustomers/{customerId} {
+      allow get: if isSignedIn() && isValidId(customerId) && isAdmin();
+      allow list: if isSignedIn() && isAdmin();
+
+      allow create: if isSignedIn() &&
+        isValidId(customerId) &&
+        isValidPotentialCustomer(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isSignedIn() &&
+        isValidId(customerId) &&
+        isValidPotentialCustomer(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'rightEye',
+            'leftEye',
+            'prescriptionNotes',
+            'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'checkupDate',
+            'slot',
+            'patronName',
+            'service',
+            'phone',
+            'rightEye',
+            'leftEye',
+            'prescriptionNotes',
             'status',
             'updatedAt'
           ])

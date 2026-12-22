@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Calendar,
+  CalendarClock,
   CheckCircle2,
   ClipboardList,
   Eye,
@@ -23,6 +24,8 @@ import type {
   AppointmentStatus,
   CustomerVisit,
   EyeTestAppointment,
+  FutureAppointmentStatus,
+  PotentialCustomer,
   PotentialCustomerStatus,
   VisitStatus,
 } from '../types';
@@ -31,7 +34,14 @@ import { CompleteCheckupModal } from './CompleteCheckupModal';
 import { VisitModal } from './VisitModal';
 import { WalkInModal } from './WalkInModal';
 
-type AdminTab = 'overview' | 'appointments' | 'customers' | 'visits' | 'inventory' | 'inquiries';
+type AdminTab =
+  | 'overview'
+  | 'appointments'
+  | 'future'
+  | 'customers'
+  | 'visits'
+  | 'inventory'
+  | 'inquiries';
 
 interface AdminViewProps {
   onOpenStorefront: () => void;
@@ -41,6 +51,12 @@ const NAV_ITEMS: { id: AdminTab; label: string; heading: string; icon: typeof La
   [
     { id: 'overview', label: 'Overview', heading: 'Studio Overview', icon: LayoutDashboard },
     { id: 'appointments', label: 'Eye-Test Queue', heading: "Today's Eye-Test Queue", icon: Eye },
+    {
+      id: 'future',
+      label: 'Future Checkups',
+      heading: 'Future Checkups Scheduled',
+      icon: CalendarClock,
+    },
     { id: 'customers', label: 'Potential Customers', heading: 'Potential Customers', icon: Users },
     { id: 'visits', label: 'Customer Visits', heading: 'Customer Visits & Jobs', icon: ClipboardList },
     { id: 'inventory', label: 'Frame Inventory', heading: 'Frame Inventory', icon: Glasses },
@@ -57,12 +73,22 @@ function getStatusPillClasses(status: AppointmentStatus): string {
   return 'border border-outline-variant bg-surface-container text-on-surface';
 }
 
-function getCustomerStatusPillClasses(status: PotentialCustomerStatus): string {
+function getFutureStatusPillClasses(status: FutureAppointmentStatus): string {
   if (status === 'Confirmed') {
     return 'bg-success text-on-success';
   }
   if (status === 'Cancelled') {
     return 'border border-error/50 bg-surface-container text-error';
+  }
+  return 'border border-outline-variant bg-surface-container text-on-surface';
+}
+
+function getCustomerStatusPillClasses(status: PotentialCustomerStatus): string {
+  if (status === 'Converted') {
+    return 'bg-success text-on-success';
+  }
+  if (status === 'Contacted') {
+    return 'bg-primary text-on-primary';
   }
   return 'border border-outline-variant bg-surface-container text-on-surface';
 }
@@ -77,7 +103,7 @@ function getVisitStatusPillClasses(status: VisitStatus): string {
   return 'border border-outline-variant bg-surface-container text-on-surface';
 }
 
-function buildCustomerWhatsAppHref(
+function buildFutureAppointmentWhatsAppHref(
   phone: string,
   patronName: string,
   dateIso: string,
@@ -89,6 +115,21 @@ function buildCustomerWhatsAppHref(
     `Hello ${patronName}, this is AINAK Vidisha confirming your eye-test booking on ${formatBookingDate(dateIso)} at ${slot}.`
   );
   return `https://wa.me/${normalized}?text=${message}`;
+}
+
+function buildPotentialCustomerWhatsAppHref(customer: PotentialCustomer): string {
+  const digits = customer.phone.replace(/\D/g, '');
+  const normalized = digits.length === 10 ? `91${digits}` : digits;
+  const rxSummary = [
+    customer.rightEye ? `R: ${customer.rightEye}` : '',
+    customer.leftEye ? `L: ${customer.leftEye}` : '',
+  ]
+    .filter(Boolean)
+    .join(', ');
+  const message = rxSummary
+    ? `Hello ${customer.patronName}, thank you for completing your eye checkup at AINAK Vidisha! Your saved eye number is ${rxSummary}. Let us know if you would like to explore frames matching your prescription.`
+    : `Hello ${customer.patronName}, thank you for visiting AINAK Vidisha for your eye checkup on ${formatBookingDate(customer.checkupDate)}! Let us know whenever you'd like to try frames in-store.`;
+  return `https://wa.me/${normalized}?text=${encodeURIComponent(message)}`;
 }
 
 function buildVisitWhatsAppHref(visit: CustomerVisit): string {
@@ -114,6 +155,8 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
     framesLoading,
     appointments,
     appointmentsLoading,
+    futureAppointments,
+    futureAppointmentsLoading,
     potentialCustomers,
     potentialCustomersLoading,
     visits,
@@ -124,8 +167,10 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
     removeFrame,
     cycleAppointmentStatus,
     removeAppointment,
+    cycleFutureAppointmentStatus,
+    promoteFutureAppointmentToToday,
+    removeFutureAppointment,
     cyclePotentialCustomerStatus,
-    promotePotentialCustomerToToday,
     removePotentialCustomer,
     cycleVisitStatus,
     removeVisit,
@@ -140,10 +185,13 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
   const [visitModalOpen, setVisitModalOpen] = useState(false);
   const [editingVisit, setEditingVisit] = useState<CustomerVisit | null>(null);
   const [checkupAppointment, setCheckupAppointment] = useState<EyeTestAppointment | null>(null);
+  const [editingCustomerRx, setEditingCustomerRx] = useState<PotentialCustomer | null>(null);
   const [inventorySearch, setInventorySearch] = useState('');
+  const [futureSearch, setFutureSearch] = useState('');
   const [customerSearch, setCustomerSearch] = useState('');
   const [visitSearch, setVisitSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'All' | AppointmentStatus>('All');
+  const [futureStatusFilter, setFutureStatusFilter] = useState<'All' | FutureAppointmentStatus>('All');
   const [customerStatusFilter, setCustomerStatusFilter] = useState<'All' | PotentialCustomerStatus>('All');
   const [visitStatusFilter, setVisitStatusFilter] = useState<'All' | VisitStatus>('All');
   const [seedingCatalog, setSeedingCatalog] = useState(false);
@@ -161,20 +209,22 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
     const totalStock = frames.reduce((sum, f) => sum + f.stock, 0);
     const lowStockCount = frames.filter((f) => f.stock <= 2).length;
     const awaitingCount = leads.filter((l) => l.status === 'Awaiting Reply').length;
-    const confirmedCustomersCount = potentialCustomers.filter((c) => c.status === 'Confirmed').length;
-    const dueTodayCount = potentialCustomers.filter((c) => c.appointmentDate <= today).length;
+    const confirmedFutureCount = futureAppointments.filter((c) => c.status === 'Confirmed').length;
+    const dueTodayCount = futureAppointments.filter((c) => c.appointmentDate <= today).length;
+    const newLeadsCount = potentialCustomers.filter((c) => c.status === 'New Lead').length;
     const activeVisitsCount = visits.filter((v) => v.status !== 'Delivered').length;
     const readyForPickupCount = visits.filter((v) => v.status === 'Ready for Pickup').length;
     return {
       totalStock,
       lowStockCount,
       awaitingCount,
-      confirmedCustomersCount,
+      confirmedFutureCount,
       dueTodayCount,
+      newLeadsCount,
       activeVisitsCount,
       readyForPickupCount,
     };
-  }, [frames, leads, potentialCustomers, visits, today]);
+  }, [frames, leads, futureAppointments, potentialCustomers, visits, today]);
 
   const salesReport = useMemo(() => {
     const now = new Date();
@@ -226,6 +276,21 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
     return todayAppointments.filter((a) => a.status === statusFilter);
   }, [todayAppointments, statusFilter]);
 
+  const filteredFutureAppointments = useMemo(() => {
+    const q = futureSearch.trim().toLowerCase();
+    return futureAppointments.filter((c) => {
+      const matchesStatus = futureStatusFilter === 'All' || c.status === futureStatusFilter;
+      if (!matchesStatus) return false;
+      if (!q) return true;
+      return (
+        c.patronName.toLowerCase().includes(q) ||
+        c.phone.toLowerCase().includes(q) ||
+        c.service.toLowerCase().includes(q) ||
+        c.appointmentDate.toLowerCase().includes(q)
+      );
+    });
+  }, [futureAppointments, futureSearch, futureStatusFilter]);
+
   const filteredCustomers = useMemo(() => {
     const q = customerSearch.trim().toLowerCase();
     return potentialCustomers.filter((c) => {
@@ -236,7 +301,10 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
         c.patronName.toLowerCase().includes(q) ||
         c.phone.toLowerCase().includes(q) ||
         c.service.toLowerCase().includes(q) ||
-        c.appointmentDate.toLowerCase().includes(q)
+        c.checkupDate.toLowerCase().includes(q) ||
+        (c.rightEye ?? '').toLowerCase().includes(q) ||
+        (c.leftEye ?? '').toLowerCase().includes(q) ||
+        (c.prescriptionNotes ?? '').toLowerCase().includes(q)
       );
     });
   }, [potentialCustomers, customerSearch, customerStatusFilter]);
@@ -382,6 +450,7 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
   }
 
   const showAppointments = activeTab === 'overview' || activeTab === 'appointments';
+  const showFuture = activeTab === 'overview' || activeTab === 'future';
   const showCustomers = activeTab === 'overview' || activeTab === 'customers';
   const showVisits = activeTab === 'overview' || activeTab === 'visits';
   const showInventory = activeTab === 'overview' || activeTab === 'inventory';
@@ -581,7 +650,7 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
           >
             <article className="bg-surface-container-low border border-outline-variant p-5 flex flex-col justify-between gap-2">
               <span className="font-label text-label-sm uppercase text-on-surface-variant">
-                Today&apos;s Eye Tests
+                Today&apos;s Queue
               </span>
               <div className="flex items-center justify-between gap-2">
                 <span className="font-display text-headline-lg-mobile md:text-headline-lg text-on-surface tabular-nums">
@@ -593,21 +662,35 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
 
             <article className="bg-surface-container-low border border-outline-variant p-5 flex flex-col justify-between gap-2">
               <span className="font-label text-label-sm uppercase text-on-surface-variant">
+                Future Checkups
+              </span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-display text-headline-lg-mobile md:text-headline-lg text-on-surface tabular-nums">
+                  {futureAppointmentsLoading ? '—' : futureAppointments.length}
+                </span>
+                {!futureAppointmentsLoading && metrics.dueTodayCount > 0 ? (
+                  <span className="inline-flex items-center rounded-full bg-warning text-on-warning px-2.5 py-0.5 font-label text-label-sm uppercase tabular-nums">
+                    {metrics.dueTodayCount} Due
+                  </span>
+                ) : (
+                  <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
+                    {metrics.confirmedFutureCount} Conf.
+                  </span>
+                )}
+              </div>
+            </article>
+
+            <article className="bg-surface-container-low border border-outline-variant p-5 flex flex-col justify-between gap-2">
+              <span className="font-label text-label-sm uppercase text-on-surface-variant">
                 Potential Customers
               </span>
               <div className="flex items-center justify-between gap-2">
                 <span className="font-display text-headline-lg-mobile md:text-headline-lg text-on-surface tabular-nums">
                   {potentialCustomersLoading ? '—' : potentialCustomers.length}
                 </span>
-                {!potentialCustomersLoading && metrics.dueTodayCount > 0 ? (
-                  <span className="inline-flex items-center rounded-full bg-warning text-on-warning px-2.5 py-0.5 font-label text-label-sm uppercase tabular-nums">
-                    {metrics.dueTodayCount} Due
-                  </span>
-                ) : (
-                  <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
-                    {metrics.confirmedCustomersCount} Conf.
-                  </span>
-                )}
+                <span className="font-body text-body-sm text-primary tabular-nums">
+                  {metrics.newLeadsCount} New
+                </span>
               </div>
             </article>
 
@@ -626,26 +709,6 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
                 ) : (
                   <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
                     {visits.length} Total
-                  </span>
-                )}
-              </div>
-            </article>
-
-            <article className="bg-surface-container-low border border-outline-variant p-5 flex flex-col justify-between gap-2">
-              <span className="font-label text-label-sm uppercase text-on-surface-variant">
-                Curated Stock
-              </span>
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-display text-headline-lg-mobile md:text-headline-lg text-on-surface tabular-nums">
-                  {framesLoading ? '—' : metrics.totalStock}
-                </span>
-                {!framesLoading && metrics.lowStockCount > 0 ? (
-                  <span className="inline-flex items-center rounded-full bg-warning text-on-warning px-2.5 py-0.5 font-label text-label-sm uppercase tabular-nums">
-                    {metrics.lowStockCount} Low
-                  </span>
-                ) : (
-                  <span className="font-body text-body-sm text-success">
-                    {frames.length === 0 ? 'Empty' : 'Healthy'}
                   </span>
                 )}
               </div>
@@ -675,8 +738,8 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
                     Eye-Test Queue — Today
                   </h2>
                   <p className="font-body text-body-sm text-on-surface-variant">
-                    Showing only today&apos;s bookings ({formatBookingDate(today)}). Future dates
-                    are saved in Potential Customers.
+                    Today&apos;s bookings ({formatBookingDate(today)}). Marking a checkup complete
+                    moves the patron automatically to Potential Customers.
                   </p>
                 </div>
 
@@ -805,7 +868,7 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
                                   type="button"
                                   onClick={() => {
                                     setActionError(null);
-                                    void cycleAppointmentStatus(appt.id, appt.status).catch(() =>
+                                    void cycleAppointmentStatus(appt).catch(() =>
                                       setActionError('Could not update appointment status.')
                                     );
                                   }}
@@ -817,7 +880,10 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => setCheckupAppointment(appt)}
+                                  onClick={() => {
+                                    setEditingCustomerRx(null);
+                                    setCheckupAppointment(appt);
+                                  }}
                                   className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-label text-label-sm uppercase transition-colors cursor-pointer whitespace-nowrap ${
                                     appt.status === 'Completed'
                                       ? 'border border-outline-variant text-on-surface hover:border-primary hover:text-primary'
@@ -856,17 +922,217 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
             </section>
           )}
 
-          {/* Panel 1B: Potential Customers (Future-Date Bookings Database) */}
+          {/* Panel 1B: Future Checkups Scheduled (Upcoming Dates Column) */}
+          {showFuture && (
+            <section className="bg-surface border border-outline-variant">
+              <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4 border-b border-outline-variant bg-surface-container-low">
+                <div>
+                  <h2 className="font-headline text-headline-md text-on-surface">
+                    Future Checkups Scheduled
+                  </h2>
+                  <p className="font-body text-body-sm text-on-surface-variant">
+                    Upcoming eye tests booked for future days. Move a patron to today&apos;s queue
+                    when they arrive.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {activeTab === 'future' && futureAppointments.length > 0 && (
+                    <input
+                      type="search"
+                      value={futureSearch}
+                      onChange={(e) => setFutureSearch(e.target.value)}
+                      placeholder="Search name, phone, date..."
+                      aria-label="Search future checkups"
+                      className="w-full sm:w-56 bg-surface border border-outline-variant px-3 py-1.5 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
+                    />
+                  )}
+
+                  {activeTab === 'future' && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {(['All', 'Scheduled', 'Confirmed', 'Cancelled'] as const).map((status) => (
+                        <button
+                          key={status}
+                          type="button"
+                          onClick={() => setFutureStatusFilter(status)}
+                          className={`rounded-full px-3 py-1 font-label text-label-sm uppercase transition-colors cursor-pointer whitespace-nowrap ${
+                            futureStatusFilter === status
+                              ? 'bg-primary text-on-primary'
+                              : 'border border-outline-variant text-on-surface hover:bg-surface-container'
+                          }`}
+                        >
+                          {status}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-outline-variant bg-surface">
+                      <th className="py-3 px-6 font-label text-label-sm uppercase text-on-surface-variant">
+                        Date &amp; Slot
+                      </th>
+                      <th className="py-3 px-6 font-label text-label-sm uppercase text-on-surface-variant">
+                        Patron
+                      </th>
+                      <th className="py-3 px-6 font-label text-label-sm uppercase text-on-surface-variant">
+                        Service
+                      </th>
+                      <th className="py-3 px-6 font-label text-label-sm uppercase text-on-surface-variant">
+                        Phone
+                      </th>
+                      <th className="py-3 px-6 font-label text-label-sm uppercase text-on-surface-variant text-right">
+                        Status &amp; Actions
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-outline-variant">
+                    {futureAppointmentsLoading ? (
+                      <tr>
+                        <td
+                          colSpan={5}
+                          className="py-8 px-6 text-center font-body text-body-sm text-on-surface-variant"
+                        >
+                          Loading scheduled future checkups...
+                        </td>
+                      </tr>
+                    ) : filteredFutureAppointments.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={5}
+                          className="py-8 px-6 text-center font-body text-body-sm text-on-surface-variant"
+                        >
+                          {futureAppointments.length === 0
+                            ? 'No future-day checkups scheduled yet. Customers who book upcoming dates appear here.'
+                            : 'No future checkups match your filter.'}
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredFutureAppointments.map((item) => {
+                        const isDueToday = item.appointmentDate === today;
+                        const isPastDue = item.appointmentDate < today;
+                        return (
+                          <tr key={item.id} className="hover:bg-surface-container-low/60">
+                            <td className="py-3.5 px-6 whitespace-nowrap">
+                              <div className="flex items-center gap-1.5">
+                                <Calendar
+                                  className="w-3.5 h-3.5 text-primary shrink-0"
+                                  aria-hidden="true"
+                                />
+                                <span className="font-body text-body-sm text-on-surface tabular-nums">
+                                  {formatBookingDate(item.appointmentDate)}
+                                </span>
+                                {(isDueToday || isPastDue) && (
+                                  <span className="inline-flex items-center rounded-full bg-warning text-on-warning px-2 py-0.5 font-label text-label-sm uppercase">
+                                    {isDueToday ? 'Due Today' : 'Past Due'}
+                                  </span>
+                                )}
+                              </div>
+                              <span className="font-body text-body-sm text-on-surface-variant tabular-nums block pl-5">
+                                {item.slot}
+                              </span>
+                            </td>
+                            <td className="py-3.5 px-6 font-body text-body-md text-on-surface whitespace-nowrap">
+                              {item.patronName}
+                            </td>
+                            <td className="py-3.5 px-6 font-body text-body-sm text-on-surface-variant whitespace-nowrap">
+                              {item.service}
+                            </td>
+                            <td className="py-3.5 px-6 whitespace-nowrap">
+                              <div className="inline-flex items-center gap-2">
+                                <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
+                                  {item.phone}
+                                </span>
+                                <a
+                                  href={buildFutureAppointmentWhatsAppHref(
+                                    item.phone,
+                                    item.patronName,
+                                    item.appointmentDate,
+                                    item.slot
+                                  )}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  aria-label={`Message ${item.patronName} on WhatsApp`}
+                                  className="inline-flex items-center justify-center w-7 h-7 rounded-full border border-primary/40 text-primary hover:bg-primary hover:text-on-primary transition-colors"
+                                >
+                                  <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                                </a>
+                              </div>
+                            </td>
+                            <td className="py-3.5 px-6 text-right whitespace-nowrap">
+                              <div className="inline-flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setActionError(null);
+                                    void cycleFutureAppointmentStatus(
+                                      item.id,
+                                      item.status
+                                    ).catch(() =>
+                                      setActionError('Could not update scheduled checkup status.')
+                                    );
+                                  }}
+                                  className={`inline-flex items-center rounded-full px-3 py-1 font-label text-label-sm uppercase transition-colors cursor-pointer whitespace-nowrap ${getFutureStatusPillClasses(
+                                    item.status
+                                  )}`}
+                                >
+                                  {item.status}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setActionError(null);
+                                    void promoteFutureAppointmentToToday(item).catch(() =>
+                                      setActionError("Could not move booking to today's queue.")
+                                    );
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-full border border-primary px-3 py-1 font-label text-label-sm uppercase text-primary hover:bg-primary hover:text-on-primary transition-colors cursor-pointer whitespace-nowrap"
+                                >
+                                  <span>Move to Today</span>
+                                  <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                                </button>
+                                {activeTab === 'future' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setActionError(null);
+                                      void removeFutureAppointment(item.id).catch(() =>
+                                        setActionError('Could not remove scheduled checkup.')
+                                      );
+                                    }}
+                                    aria-label={`Remove future checkup for ${item.patronName}`}
+                                    className="inline-flex items-center justify-center w-7 h-7 rounded-full border border-outline-variant text-on-surface-variant hover:text-error hover:border-error transition-colors cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
+          {/* Panel 1C: Potential Customers (Completed Eye Checkups with Eye Numbers) */}
           {showCustomers && (
             <section className="bg-surface border border-outline-variant">
               <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4 border-b border-outline-variant bg-surface-container-low">
                 <div>
                   <h2 className="font-headline text-headline-md text-on-surface">
-                    Potential Customers — Upcoming Dates
+                    Potential Customers — Completed Checkups
                   </h2>
                   <p className="font-body text-body-sm text-on-surface-variant">
-                    Stored in a separate Firestore collection for future-date bookings. Move a
-                    patron to today&apos;s queue anytime.
+                    Every completed eye checkup automatically moves here with the patron&apos;s saved
+                    eye number for follow-up.
                   </p>
                 </div>
 
@@ -876,7 +1142,7 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
                       type="search"
                       value={customerSearch}
                       onChange={(e) => setCustomerSearch(e.target.value)}
-                      placeholder="Search name, phone, date..."
+                      placeholder="Search name, phone, Rx..."
                       aria-label="Search potential customers"
                       className="w-full sm:w-56 bg-surface border border-outline-variant px-3 py-1.5 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
                     />
@@ -884,7 +1150,7 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
 
                   {activeTab === 'customers' && (
                     <div className="flex flex-wrap items-center gap-1.5">
-                      {(['All', 'Scheduled', 'Confirmed', 'Cancelled'] as const).map((status) => (
+                      {(['All', 'New Lead', 'Contacted', 'Converted'] as const).map((status) => (
                         <button
                           key={status}
                           type="button"
@@ -908,10 +1174,10 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
                   <thead>
                     <tr className="border-b border-outline-variant bg-surface">
                       <th className="py-3 px-6 font-label text-label-sm uppercase text-on-surface-variant">
-                        Date &amp; Slot
+                        Checkup Date
                       </th>
                       <th className="py-3 px-6 font-label text-label-sm uppercase text-on-surface-variant">
-                        Customer
+                        Customer &amp; Eye Number
                       </th>
                       <th className="py-3 px-6 font-label text-label-sm uppercase text-on-surface-variant">
                         Service
@@ -920,7 +1186,7 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
                         Phone
                       </th>
                       <th className="py-3 px-6 font-label text-label-sm uppercase text-on-surface-variant text-right">
-                        Status &amp; Actions
+                        Lead Status &amp; Actions
                       </th>
                     </tr>
                   </thead>
@@ -941,37 +1207,62 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
                           className="py-8 px-6 text-center font-body text-body-sm text-on-surface-variant"
                         >
                           {potentialCustomers.length === 0
-                            ? 'No future-date bookings yet. Customers who select an upcoming date appear here automatically.'
+                            ? 'No completed checkups yet. As soon as an eye checkup is marked finished, the patron moves here automatically.'
                             : 'No potential customers match your filter.'}
                         </td>
                       </tr>
                     ) : (
                       filteredCustomers.map((customer) => {
-                        const isDueToday = customer.appointmentDate === today;
-                        const isPastDue = customer.appointmentDate < today;
+                        const hasRx = Boolean(
+                          customer.rightEye || customer.leftEye || customer.prescriptionNotes
+                        );
                         return (
-                          <tr key={customer.id} className="hover:bg-surface-container-low/60">
+                          <tr
+                            key={customer.id}
+                            className="hover:bg-surface-container-low/60 align-top"
+                          >
                             <td className="py-3.5 px-6 whitespace-nowrap">
-                              <div className="flex items-center gap-1.5">
-                                <Calendar
-                                  className="w-3.5 h-3.5 text-primary shrink-0"
-                                  aria-hidden="true"
-                                />
-                                <span className="font-body text-body-sm text-on-surface tabular-nums">
-                                  {formatBookingDate(customer.appointmentDate)}
-                                </span>
-                                {(isDueToday || isPastDue) && (
-                                  <span className="inline-flex items-center rounded-full bg-warning text-on-warning px-2 py-0.5 font-label text-label-sm uppercase">
-                                    {isDueToday ? 'Due Today' : 'Past Due'}
-                                  </span>
-                                )}
-                              </div>
-                              <span className="font-body text-body-sm text-on-surface-variant tabular-nums block pl-5">
+                              <span className="font-body text-body-sm text-on-surface tabular-nums block">
+                                {customer.checkupDate ? formatBookingDate(customer.checkupDate) : '—'}
+                              </span>
+                              <span className="font-body text-body-sm text-on-surface-variant tabular-nums block">
                                 {customer.slot}
                               </span>
                             </td>
-                            <td className="py-3.5 px-6 font-body text-body-md text-on-surface whitespace-nowrap">
-                              {customer.patronName}
+                            <td className="py-3.5 px-6">
+                              <span className="font-body text-body-md text-on-surface whitespace-nowrap block">
+                                {customer.patronName}
+                              </span>
+                              {hasRx ? (
+                                <div className="mt-1 flex flex-col gap-0.5 text-body-sm font-body text-on-surface-variant tabular-nums">
+                                  {(customer.rightEye || customer.leftEye) && (
+                                    <span>
+                                      {customer.rightEye && (
+                                        <>
+                                          <strong className="text-on-surface">R:</strong>{' '}
+                                          {customer.rightEye}
+                                        </>
+                                      )}
+                                      {customer.rightEye && customer.leftEye && ' · '}
+                                      {customer.leftEye && (
+                                        <>
+                                          <strong className="text-on-surface">L:</strong>{' '}
+                                          {customer.leftEye}
+                                        </>
+                                      )}
+                                    </span>
+                                  )}
+                                  {customer.prescriptionNotes && (
+                                    <span className="break-words">
+                                      {customer.prescriptionNotes}
+                                    </span>
+                                  )}
+                                </div>
+                              ) : (
+                                <span className="mt-0.5 font-body text-body-sm text-on-surface-variant block">
+                                  No eye number saved yet
+                                </span>
+                              )}
                             </td>
                             <td className="py-3.5 px-6 font-body text-body-sm text-on-surface-variant whitespace-nowrap">
                               {customer.service}
@@ -982,15 +1273,10 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
                                   {customer.phone}
                                 </span>
                                 <a
-                                  href={buildCustomerWhatsAppHref(
-                                    customer.phone,
-                                    customer.patronName,
-                                    customer.appointmentDate,
-                                    customer.slot
-                                  )}
+                                  href={buildPotentialCustomerWhatsAppHref(customer)}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  aria-label={`Message ${customer.patronName} on WhatsApp`}
+                                  aria-label={`Follow up with ${customer.patronName} on WhatsApp`}
                                   className="inline-flex items-center justify-center w-7 h-7 rounded-full border border-primary/40 text-primary hover:bg-primary hover:text-on-primary transition-colors"
                                 >
                                   <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1007,7 +1293,7 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
                                       customer.id,
                                       customer.status
                                     ).catch(() =>
-                                      setActionError('Could not update customer status.')
+                                      setActionError('Could not update lead status.')
                                     );
                                   }}
                                   className={`inline-flex items-center rounded-full px-3 py-1 font-label text-label-sm uppercase transition-colors cursor-pointer whitespace-nowrap ${getCustomerStatusPillClasses(
@@ -1019,15 +1305,13 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    setActionError(null);
-                                    void promotePotentialCustomerToToday(customer).catch(() =>
-                                      setActionError("Could not move customer to today's queue.")
-                                    );
+                                    setCheckupAppointment(null);
+                                    setEditingCustomerRx(customer);
                                   }}
-                                  className="inline-flex items-center gap-1 rounded-full border border-primary px-3 py-1 font-label text-label-sm uppercase text-primary hover:bg-primary hover:text-on-primary transition-colors cursor-pointer whitespace-nowrap"
+                                  className="inline-flex items-center gap-1 rounded-full border border-outline-variant px-3 py-1 font-label text-label-sm uppercase text-on-surface hover:border-primary hover:text-primary transition-colors cursor-pointer whitespace-nowrap"
                                 >
-                                  <span>Move to Today</span>
-                                  <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                                  <Pencil className="w-3 h-3" aria-hidden="true" />
+                                  <span>{hasRx ? 'Edit Rx' : 'Add Rx'}</span>
                                 </button>
                                 {activeTab === 'customers' && (
                                   <button
@@ -1537,7 +1821,11 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
       <WalkInModal open={walkInOpen} onClose={() => setWalkInOpen(false)} />
       <CompleteCheckupModal
         appointment={checkupAppointment}
-        onClose={() => setCheckupAppointment(null)}
+        potentialCustomer={editingCustomerRx}
+        onClose={() => {
+          setCheckupAppointment(null);
+          setEditingCustomerRx(null);
+        }}
       />
       <VisitModal
         open={visitModalOpen}

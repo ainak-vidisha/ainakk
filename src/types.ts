@@ -32,15 +32,31 @@ export interface EyeTestAppointment {
   createdAt: string;
 }
 
-export type PotentialCustomerStatus = 'Scheduled' | 'Confirmed' | 'Cancelled';
+export type FutureAppointmentStatus = 'Scheduled' | 'Confirmed' | 'Cancelled';
 
-export interface PotentialCustomer {
+export interface FutureAppointment {
   id: string;
   appointmentDate: string;
   slot: string;
   patronName: string;
   service: string;
   phone: string;
+  status: FutureAppointmentStatus;
+  createdAt: string;
+}
+
+export type PotentialCustomerStatus = 'New Lead' | 'Contacted' | 'Converted';
+
+export interface PotentialCustomer {
+  id: string;
+  checkupDate: string;
+  slot: string;
+  patronName: string;
+  service: string;
+  phone: string;
+  rightEye?: string;
+  leftEye?: string;
+  prescriptionNotes?: string;
   status: PotentialCustomerStatus;
   createdAt: string;
 }
