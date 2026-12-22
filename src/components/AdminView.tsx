@@ -2,6 +2,7 @@ import {
   ArrowLeft,
   ArrowRight,
   Calendar,
+  CheckCircle2,
   ClipboardList,
   Eye,
   Glasses,
@@ -21,10 +22,12 @@ import { formatBookingDate, getTodayLocalDateISO } from '../lib/validation';
 import type {
   AppointmentStatus,
   CustomerVisit,
+  EyeTestAppointment,
   PotentialCustomerStatus,
   VisitStatus,
 } from '../types';
 import { AddFrameModal } from './AddFrameModal';
+import { CompleteCheckupModal } from './CompleteCheckupModal';
 import { VisitModal } from './VisitModal';
 import { WalkInModal } from './WalkInModal';
 
@@ -136,6 +139,7 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
   const [walkInOpen, setWalkInOpen] = useState(false);
   const [visitModalOpen, setVisitModalOpen] = useState(false);
   const [editingVisit, setEditingVisit] = useState<CustomerVisit | null>(null);
+  const [checkupAppointment, setCheckupAppointment] = useState<EyeTestAppointment | null>(null);
   const [inventorySearch, setInventorySearch] = useState('');
   const [customerSearch, setCustomerSearch] = useState('');
   const [visitSearch, setVisitSearch] = useState('');
@@ -706,55 +710,100 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
                         </td>
                       </tr>
                     ) : (
-                      filteredAppointments.map((appt) => (
-                        <tr key={appt.id} className="hover:bg-surface-container-low/60">
-                          <td className="py-3.5 px-6 font-body text-body-sm text-on-surface tabular-nums whitespace-nowrap">
-                            {appt.slot}
-                          </td>
-                          <td className="py-3.5 px-6 font-body text-body-md text-on-surface whitespace-nowrap">
-                            {appt.patronName}
-                          </td>
-                          <td className="py-3.5 px-6 font-body text-body-sm text-on-surface-variant whitespace-nowrap">
-                            {appt.service}
-                          </td>
-                          <td className="py-3.5 px-6 font-body text-body-sm text-on-surface-variant tabular-nums whitespace-nowrap">
-                            {appt.phone}
-                          </td>
-                          <td className="py-3.5 px-6 text-right whitespace-nowrap">
-                            <div className="inline-flex items-center gap-2">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setActionError(null);
-                                  void cycleAppointmentStatus(appt.id, appt.status).catch(() =>
-                                    setActionError('Could not update appointment status.')
-                                  );
-                                }}
-                                className={`inline-flex items-center rounded-full px-3 py-1 font-label text-label-sm uppercase transition-colors cursor-pointer whitespace-nowrap ${getStatusPillClasses(
-                                  appt.status
-                                )}`}
-                              >
-                                {appt.status}
-                              </button>
-                              {activeTab === 'appointments' && (
+                      filteredAppointments.map((appt) => {
+                        const hasRx = Boolean(
+                          appt.rightEye || appt.leftEye || appt.prescriptionNotes
+                        );
+                        return (
+                          <tr key={appt.id} className="hover:bg-surface-container-low/60 align-top">
+                            <td className="py-3.5 px-6 font-body text-body-sm text-on-surface tabular-nums whitespace-nowrap">
+                              {appt.slot}
+                            </td>
+                            <td className="py-3.5 px-6">
+                              <span className="font-body text-body-md text-on-surface whitespace-nowrap block">
+                                {appt.patronName}
+                              </span>
+                              {hasRx && (
+                                <div className="mt-1 flex flex-col gap-0.5 text-body-sm font-body text-on-surface-variant tabular-nums">
+                                  {(appt.rightEye || appt.leftEye) && (
+                                    <span>
+                                      {appt.rightEye && (
+                                        <>
+                                          <strong className="text-on-surface">R:</strong>{' '}
+                                          {appt.rightEye}
+                                        </>
+                                      )}
+                                      {appt.rightEye && appt.leftEye && ' · '}
+                                      {appt.leftEye && (
+                                        <>
+                                          <strong className="text-on-surface">L:</strong>{' '}
+                                          {appt.leftEye}
+                                        </>
+                                      )}
+                                    </span>
+                                  )}
+                                  {appt.prescriptionNotes && (
+                                    <span className="break-words">{appt.prescriptionNotes}</span>
+                                  )}
+                                </div>
+                              )}
+                            </td>
+                            <td className="py-3.5 px-6 font-body text-body-sm text-on-surface-variant whitespace-nowrap">
+                              {appt.service}
+                            </td>
+                            <td className="py-3.5 px-6 font-body text-body-sm text-on-surface-variant tabular-nums whitespace-nowrap">
+                              {appt.phone}
+                            </td>
+                            <td className="py-3.5 px-6 text-right whitespace-nowrap">
+                              <div className="inline-flex items-center gap-2">
                                 <button
                                   type="button"
                                   onClick={() => {
                                     setActionError(null);
-                                    void removeAppointment(appt.id).catch(() =>
-                                      setActionError('Could not remove appointment.')
+                                    void cycleAppointmentStatus(appt.id, appt.status).catch(() =>
+                                      setActionError('Could not update appointment status.')
                                     );
                                   }}
-                                  aria-label={`Remove appointment for ${appt.patronName}`}
-                                  className="inline-flex items-center justify-center w-7 h-7 rounded-full border border-outline-variant text-on-surface-variant hover:text-error hover:border-error transition-colors cursor-pointer"
+                                  className={`inline-flex items-center rounded-full px-3 py-1 font-label text-label-sm uppercase transition-colors cursor-pointer whitespace-nowrap ${getStatusPillClasses(
+                                    appt.status
+                                  )}`}
                                 >
-                                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                  {appt.status}
                                 </button>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      ))
+                                <button
+                                  type="button"
+                                  onClick={() => setCheckupAppointment(appt)}
+                                  className={`inline-flex items-center gap-1 rounded-full px-3 py-1 font-label text-label-sm uppercase transition-colors cursor-pointer whitespace-nowrap ${
+                                    appt.status === 'Completed'
+                                      ? 'border border-outline-variant text-on-surface hover:border-primary hover:text-primary'
+                                      : 'border border-success text-success hover:bg-success hover:text-on-success'
+                                  }`}
+                                >
+                                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                  <span>
+                                    {appt.status === 'Completed' ? (hasRx ? 'Edit Rx' : 'Add Rx') : 'Finish Checkup'}
+                                  </span>
+                                </button>
+                                {activeTab === 'appointments' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setActionError(null);
+                                      void removeAppointment(appt.id).catch(() =>
+                                        setActionError('Could not remove appointment.')
+                                      );
+                                    }}
+                                    aria-label={`Remove appointment for ${appt.patronName}`}
+                                    className="inline-flex items-center justify-center w-7 h-7 rounded-full border border-outline-variant text-on-surface-variant hover:text-error hover:border-error transition-colors cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
                     )}
                   </tbody>
                 </table>
@@ -1381,6 +1430,10 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
 
       <AddFrameModal open={addFrameOpen} onClose={() => setAddFrameOpen(false)} />
       <WalkInModal open={walkInOpen} onClose={() => setWalkInOpen(false)} />
+      <CompleteCheckupModal
+        appointment={checkupAppointment}
+        onClose={() => setCheckupAppointment(null)}
+      />
       <VisitModal
         open={visitModalOpen}
         editingVisit={editingVisit}

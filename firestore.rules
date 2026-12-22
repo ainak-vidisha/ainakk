@@ -46,7 +46,7 @@ service cloud.firestore {
     }
 
     function isValidImageUrl(url) {
-      return isValidBoundedString(url, 1, 1000) && (url.matches('^https://.+') || url.matches('^/.+'));
+      return isValidBoundedString(url, 1, 1000) && (url.matches('^https://.+') || url.matches('^/.+') || url.matches('^\\./.+'));
     }
 
     function isValidDateString(val) {
@@ -126,6 +126,9 @@ service cloud.firestore {
         'phone',
         'status',
         'appointmentDate',
+        'rightEye',
+        'leftEye',
+        'prescriptionNotes',
         'createdAt',
         'updatedAt'
       ]) &&
@@ -137,6 +140,9 @@ service cloud.firestore {
       data.status is string &&
       data.status in ['Pending', 'Checked In', 'Completed'] &&
       (!('appointmentDate' in data) || isValidDateString(data.appointmentDate)) &&
+      (!('rightEye' in data) || isValidBoundedString(data.rightEye, 0, 60)) &&
+      (!('leftEye' in data) || isValidBoundedString(data.leftEye, 0, 60)) &&
+      (!('prescriptionNotes' in data) || isValidBoundedString(data.prescriptionNotes, 0, 300)) &&
       data.createdAt is timestamp &&
       data.updatedAt is timestamp;
     }
@@ -303,7 +309,12 @@ service cloud.firestore {
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
         (
-          incoming().status == 'Pending' ||
+          (
+            incoming().status == 'Pending' &&
+            !('rightEye' in incoming()) &&
+            !('leftEye' in incoming()) &&
+            !('prescriptionNotes' in incoming())
+          ) ||
           (isAdmin() && incoming().status in ['Pending', 'Checked In', 'Completed'])
         );
 
@@ -315,12 +326,22 @@ service cloud.firestore {
         (
           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
           incoming().diff(existing()).affectedKeys().hasOnly([
+            'status',
+            'rightEye',
+            'leftEye',
+            'prescriptionNotes',
+            'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
             'slot',
             'patronName',
             'service',
             'phone',
             'status',
             'appointmentDate',
+            'rightEye',
+            'leftEye',
+            'prescriptionNotes',
             'updatedAt'
           ])
         ) &&

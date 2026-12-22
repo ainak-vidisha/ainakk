@@ -3,7 +3,9 @@ import { useMemo, useState } from 'react';
 import { useStudio } from '../context/StudioContext';
 import {
   AVAILABLE_TIME_SLOTS,
+  FRAME_LOOKBOOK,
   STUDIO_CONTACT,
+  STUDIO_GALLERY,
   STUDIO_IMAGES,
   STUDIO_LOGO_URL,
   buildWhatsAppUrl,
@@ -253,6 +255,117 @@ export function StorefrontView() {
                   One-on-one temple adjustment and silhouette pairing at our Laxmi Complex studio.
                 </p>
               </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Band 2B: Studio Counter Frame Lookbook (real studio photography, Collections tab stays hidden) */}
+        <section className="max-w-7xl mx-auto px-4 md:px-10 py-14 md:py-16">
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8 pb-5 border-b border-outline-variant">
+            <div>
+              <span className="font-label text-label-sm uppercase text-primary block mb-1">
+                From the Studio Counter
+              </span>
+              <h2 className="font-display text-display-lg-mobile md:text-display-lg text-on-surface">
+                Recent Eyewear Highlights
+              </h2>
+            </div>
+            <a
+              href={buildWhatsAppUrl(
+                'Hello AINAK Vidisha, I saw your eyewear highlights on the website and would like to inquire about availability.'
+              )}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 font-label text-label-sm uppercase text-primary hover:text-secondary transition-colors whitespace-nowrap shrink-0"
+            >
+              <span>Inquire on WhatsApp</span>
+              <ArrowUpRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </a>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {FRAME_LOOKBOOK.map((item) => (
+              <figure
+                key={item.title}
+                className="bg-surface border border-outline-variant p-3 flex flex-col gap-3"
+              >
+                <div
+                  className={`overflow-hidden aspect-[4/3] ${
+                    item.fit === 'contain' ? 'bg-white' : 'bg-surface-container-low'
+                  }`}
+                >
+                  <img
+                    src={item.src}
+                    alt={item.alt}
+                    loading="lazy"
+                    className={`w-full h-full ${
+                      item.fit === 'contain' ? 'object-contain p-3' : 'object-cover'
+                    }`}
+                  />
+                </div>
+                <figcaption className="flex items-baseline justify-between gap-3 pt-1">
+                  <span className="font-headline text-headline-sm text-on-surface">
+                    {item.title}
+                  </span>
+                  <span className="font-label text-label-sm uppercase text-on-surface-variant text-right">
+                    {item.subtitle}
+                  </span>
+                </figcaption>
+              </figure>
+            ))}
+          </div>
+        </section>
+
+        {/* Band 2C: Inside Our Vidisha Studio Gallery */}
+        <section className="bg-surface-container-low border-t border-outline-variant">
+          <div className="max-w-7xl mx-auto px-4 md:px-10 py-14 md:py-16">
+            <div className="mb-8 pb-5 border-b border-outline-variant">
+              <span className="font-label text-label-sm uppercase text-primary block mb-1">
+                Gandhi Chowk · Laxmi Complex
+              </span>
+              <h2 className="font-display text-display-lg-mobile md:text-display-lg text-on-surface">
+                Inside Our Vidisha Studio
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-stretch">
+              {STUDIO_GALLERY.map((photo, idx) => (
+                <figure
+                  key={photo.caption}
+                  className={`bg-surface border border-outline-variant p-3 flex flex-col justify-between gap-3 ${
+                    idx === 0
+                      ? 'md:col-span-5 md:row-span-2'
+                      : idx === 1
+                        ? 'md:col-span-7'
+                        : idx === 2
+                          ? 'md:col-span-4'
+                          : 'md:col-span-3'
+                  }`}
+                >
+                  <div
+                    className={`overflow-hidden bg-surface-container w-full ${
+                      idx === 0
+                        ? 'aspect-[3/4] md:aspect-auto md:h-full md:min-h-[380px]'
+                        : 'aspect-[4/3]'
+                    }`}
+                  >
+                    <img
+                      src={photo.src}
+                      alt={photo.alt}
+                      loading="lazy"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <figcaption className="flex items-baseline justify-between gap-3">
+                    <span className="font-headline text-headline-sm text-on-surface">
+                      {photo.caption}
+                    </span>
+                    <span className="font-label text-label-sm uppercase text-on-surface-variant whitespace-nowrap">
+                      {photo.sublabel}
+                    </span>
+                  </figcaption>
+                </figure>
+              ))}
             </div>
           </div>
         </section>

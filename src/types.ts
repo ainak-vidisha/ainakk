@@ -26,6 +26,9 @@ export interface EyeTestAppointment {
   phone: string;
   status: AppointmentStatus;
   appointmentDate?: string;
+  rightEye?: string;
+  leftEye?: string;
+  prescriptionNotes?: string;
   createdAt: string;
 }
 

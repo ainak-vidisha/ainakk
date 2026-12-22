@@ -13,7 +13,7 @@ export const FIELD_LIMITS = {
   cardSummary: { min: 1, max: 140 },
   description: { min: 1, max: 500 },
   specs: { min: 1, max: 140 },
-  imageUrl: { min: 1, max: 1000, pattern: /^(https:\/\/|\/).+/ },
+  imageUrl: { min: 1, max: 1000, pattern: /^(https:\/\/|\.?\/).+/ },
   imageAlt: { min: 1, max: 180 },
   slot: { min: 1, max: 40 },
   patronName: { min: 1, max: 80 },
@@ -24,6 +24,9 @@ export const FIELD_LIMITS = {
   frameDetails: { min: 0, max: 120 },
   remarks: { min: 0, max: 500 },
   amount: { min: 0, max: 500000 },
+  rightEye: { min: 0, max: 60 },
+  leftEye: { min: 0, max: 60 },
+  prescriptionNotes: { min: 0, max: 300 },
 } as const;
 
 export const VISIT_TYPES = [

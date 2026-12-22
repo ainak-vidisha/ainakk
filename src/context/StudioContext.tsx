@@ -137,6 +137,10 @@ interface StudioContextValue {
   removeFrame: (frameId: string) => Promise<void>;
   addAppointment: (input: AddAppointmentInput) => Promise<AddAppointmentResult>;
   cycleAppointmentStatus: (appointmentId: string, currentStatus: AppointmentStatus) => Promise<void>;
+  completeCheckup: (
+    appointmentId: string,
+    rx: { rightEye: string; leftEye: string; prescriptionNotes: string }
+  ) => Promise<void>;
   removeAppointment: (appointmentId: string) => Promise<void>;
   cyclePotentialCustomerStatus: (
     customerId: string,
@@ -350,6 +354,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
             status,
             appointmentDate:
               typeof data.appointmentDate === 'string' ? data.appointmentDate : undefined,
+            rightEye: typeof data.rightEye === 'string' ? data.rightEye : undefined,
+            leftEye: typeof data.leftEye === 'string' ? data.leftEye : undefined,
+            prescriptionNotes:
+              typeof data.prescriptionNotes === 'string' ? data.prescriptionNotes : undefined,
             createdAt: timestampToIso(data.createdAt),
           };
         });
@@ -671,6 +679,26 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     []
   );
 
+  const completeCheckup = useCallback(
+    async (
+      appointmentId: string,
+      rx: { rightEye: string; leftEye: string; prescriptionNotes: string }
+    ) => {
+      try {
+        await updateDoc(doc(db, 'appointments', appointmentId), {
+          status: 'Completed',
+          rightEye: clampString(rx.rightEye, FIELD_LIMITS.rightEye.max),
+          leftEye: clampString(rx.leftEye, FIELD_LIMITS.leftEye.max),
+          prescriptionNotes: clampString(rx.prescriptionNotes, FIELD_LIMITS.prescriptionNotes.max),
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `appointments/${appointmentId}`);
+      }
+    },
+    []
+  );
+
   const removeAppointment = useCallback(async (appointmentId: string) => {
     try {
       await deleteDoc(doc(db, 'appointments', appointmentId));
@@ -931,6 +959,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       removeFrame,
       addAppointment,
       cycleAppointmentStatus,
+      completeCheckup,
       removeAppointment,
       cyclePotentialCustomerStatus,
       promotePotentialCustomerToToday,
@@ -968,6 +997,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       removeFrame,
       addAppointment,
       cycleAppointmentStatus,
+      completeCheckup,
       removeAppointment,
       cyclePotentialCustomerStatus,
       promotePotentialCustomerToToday,
