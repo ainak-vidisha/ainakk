@@ -74,6 +74,7 @@ export interface CustomerVisit {
   frameDetails: string;
   remarks: string;
   amount: number;
+  advanceAmount?: number;
   status: VisitStatus;
   createdAt: string;
 }

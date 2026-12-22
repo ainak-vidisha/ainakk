@@ -230,6 +230,7 @@ service cloud.firestore {
         'frameDetails',
         'remarks',
         'amount',
+        'advanceAmount',
         'status',
         'createdAt',
         'updatedAt'
@@ -243,6 +244,7 @@ service cloud.firestore {
       isValidBoundedString(data.frameDetails, 0, 120) &&
       isValidBoundedString(data.remarks, 0, 500) &&
       data.amount is number && data.amount >= 0 && data.amount <= 500000 &&
+      (!('advanceAmount' in data) || (data.advanceAmount is number && data.advanceAmount >= 0 && data.advanceAmount <= 500000 && data.advanceAmount <= data.amount)) &&
       data.status is string &&
       data.status in ['In Progress', 'Ready for Pickup', 'Delivered'] &&
       data.createdAt is timestamp &&
@@ -441,6 +443,7 @@ service cloud.firestore {
             'frameDetails',
             'remarks',
             'amount',
+            'advanceAmount',
             'status',
             'updatedAt'
           ])

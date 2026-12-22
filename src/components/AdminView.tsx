@@ -176,6 +176,51 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
     };
   }, [frames, leads, potentialCustomers, visits, today]);
 
+  const salesReport = useMemo(() => {
+    const now = new Date();
+    const dayOfWeek = now.getDay();
+    const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+    const weekStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMonday);
+    const weekEnd = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 6);
+    const toISO = (dt: Date) =>
+      `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    const weekStartISO = toISO(weekStart);
+    const weekEndISO = toISO(weekEnd);
+    const monthPrefix = today.slice(0, 7);
+
+    const makeBucket = () => ({ total: 0, advance: 0, due: 0, count: 0 });
+    const day = makeBucket();
+    const week = makeBucket();
+    const month = makeBucket();
+
+    for (const v of visits) {
+      const total = Math.max(0, Number(v.amount) || 0);
+      const advance = Math.min(total, Math.max(0, Number(v.advanceAmount ?? 0) || 0));
+      const due = Math.max(0, total - advance);
+
+      if (v.visitDate === today) {
+        day.total += total;
+        day.advance += advance;
+        day.due += due;
+        day.count += 1;
+      }
+      if (v.visitDate >= weekStartISO && v.visitDate <= weekEndISO) {
+        week.total += total;
+        week.advance += advance;
+        week.due += due;
+        week.count += 1;
+      }
+      if (v.visitDate.startsWith(monthPrefix)) {
+        month.total += total;
+        month.advance += advance;
+        month.due += due;
+        month.count += 1;
+      }
+    }
+
+    return { day, week, month };
+  }, [visits, today]);
+
   const filteredAppointments = useMemo(() => {
     if (statusFilter === 'All') return todayAppointments;
     return todayAppointments.filter((a) => a.status === statusFilter);
@@ -1069,6 +1114,37 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
                 </div>
               </div>
 
+              {/* Sales Report Strip: Today, This Week, This Month */}
+              <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-outline-variant border-b border-outline-variant bg-surface">
+                {[
+                  { label: "Today's Sales", bucket: salesReport.day },
+                  { label: "This Week's Sales", bucket: salesReport.week },
+                  { label: "This Month's Sales", bucket: salesReport.month },
+                ].map(({ label, bucket }) => (
+                  <div key={label} className="px-6 py-4 flex flex-col gap-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-label text-label-sm uppercase text-on-surface-variant">
+                        {label}
+                      </span>
+                      <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
+                        {bucket.count} {bucket.count === 1 ? 'visit' : 'visits'}
+                      </span>
+                    </div>
+                    <span className="font-display text-headline-lg-mobile md:text-headline-lg text-on-surface tabular-nums leading-tight">
+                      {visitsLoading ? '—' : formatINR(bucket.total)}
+                    </span>
+                    <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
+                      Adv: <strong className="text-on-surface">{formatINR(bucket.advance)}</strong>
+                      {' · '}
+                      Due:{' '}
+                      <strong className={bucket.due > 0 ? 'text-primary' : 'text-success'}>
+                        {formatINR(bucket.due)}
+                      </strong>
+                    </span>
+                  </div>
+                ))}
+              </div>
+
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
@@ -1083,7 +1159,7 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
                         Frame &amp; Remarks
                       </th>
                       <th className="py-3 px-6 font-label text-label-sm uppercase text-on-surface-variant">
-                        Amount
+                        Payment
                       </th>
                       <th className="py-3 px-6 font-label text-label-sm uppercase text-on-surface-variant text-right">
                         Status &amp; Actions
@@ -1151,8 +1227,37 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
                               {visit.remarks || (visit.frameDetails ? '' : '—')}
                             </span>
                           </td>
-                          <td className="py-3.5 px-6 font-body text-body-sm text-on-surface tabular-nums whitespace-nowrap">
-                            {visit.amount > 0 ? formatINR(visit.amount) : '—'}
+                          <td className="py-3.5 px-6 font-body text-body-sm tabular-nums whitespace-nowrap">
+                            {visit.amount > 0 ? (
+                              (() => {
+                                const adv = Math.min(
+                                  visit.amount,
+                                  Math.max(0, Number(visit.advanceAmount ?? 0) || 0)
+                                );
+                                const due = Math.max(0, visit.amount - adv);
+                                return (
+                                  <div className="flex flex-col gap-0.5">
+                                    <span className="text-on-surface font-medium">
+                                      {formatINR(visit.amount)}
+                                    </span>
+                                    <span className="text-on-surface-variant">
+                                      Adv: {formatINR(adv)}
+                                    </span>
+                                    <span
+                                      className={
+                                        due > 0
+                                          ? 'text-primary font-medium'
+                                          : 'text-success font-medium'
+                                      }
+                                    >
+                                      {due > 0 ? `Due: ${formatINR(due)}` : 'Fully Paid'}
+                                    </span>
+                                  </div>
+                                );
+                              })()
+                            ) : (
+                              <span className="text-on-surface-variant">—</span>
+                            )}
                           </td>
                           <td className="py-3.5 px-6 text-right whitespace-nowrap">
                             <div className="inline-flex items-center gap-2">

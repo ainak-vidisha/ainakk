@@ -101,6 +101,7 @@ export interface VisitInput {
   frameDetails: string;
   remarks: string;
   amount: number;
+  advanceAmount: number;
   status: VisitStatus;
 }
 
@@ -426,6 +427,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
             frameDetails: String(data.frameDetails ?? ''),
             remarks: String(data.remarks ?? ''),
             amount: Number(data.amount ?? 0),
+            advanceAmount: Number(data.advanceAmount ?? 0),
             status,
             createdAt: timestampToIso(data.createdAt),
           };
@@ -766,6 +768,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       ? input.visitDate.trim()
       : getTodayLocalDateISO();
     const amount = Math.min(FIELD_LIMITS.amount.max, Math.max(0, Number(input.amount) || 0));
+    const advanceAmount = Math.min(
+      amount,
+      FIELD_LIMITS.advanceAmount.max,
+      Math.max(0, Number(input.advanceAmount) || 0)
+    );
 
     try {
       await addDoc(collection(db, 'visits'), {
@@ -776,6 +783,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         frameDetails: clampString(input.frameDetails, FIELD_LIMITS.frameDetails.max),
         remarks: clampString(input.remarks, FIELD_LIMITS.remarks.max),
         amount,
+        advanceAmount,
         status: input.status,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -794,6 +802,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       ? input.visitDate.trim()
       : getTodayLocalDateISO();
     const amount = Math.min(FIELD_LIMITS.amount.max, Math.max(0, Number(input.amount) || 0));
+    const advanceAmount = Math.min(
+      amount,
+      FIELD_LIMITS.advanceAmount.max,
+      Math.max(0, Number(input.advanceAmount) || 0)
+    );
 
     try {
       await updateDoc(doc(db, 'visits', visitId), {
@@ -804,6 +817,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         frameDetails: clampString(input.frameDetails, FIELD_LIMITS.frameDetails.max),
         remarks: clampString(input.remarks, FIELD_LIMITS.remarks.max),
         amount,
+        advanceAmount,
         status: input.status,
         updatedAt: serverTimestamp(),
       });

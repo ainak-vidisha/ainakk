@@ -24,6 +24,7 @@ export const FIELD_LIMITS = {
   frameDetails: { min: 0, max: 120 },
   remarks: { min: 0, max: 500 },
   amount: { min: 0, max: 500000 },
+  advanceAmount: { min: 0, max: 500000 },
   rightEye: { min: 0, max: 60 },
   leftEye: { min: 0, max: 60 },
   prescriptionNotes: { min: 0, max: 300 },

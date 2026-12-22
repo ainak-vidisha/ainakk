@@ -306,7 +306,11 @@
         },
         "amount": {
           "type": "number",
-          "description": "Quoted or billed amount in INR, 0 to 500000."
+          "description": "Total quoted or billed amount in INR, 0 to 500000."
+        },
+        "advanceAmount": {
+          "type": "number",
+          "description": "Advance money paid by customer in INR, 0 to total amount."
         },
         "status": {
           "type": "string",

@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useStudio } from '../context/StudioContext';
+import { formatINR } from '../data/seed';
 import {
   FIELD_LIMITS,
   VISIT_STATUSES,
@@ -29,6 +30,7 @@ export function VisitModal({ open, editingVisit = null, onClose }: VisitModalPro
   const [frameDetails, setFrameDetails] = useState('');
   const [remarks, setRemarks] = useState('');
   const [amount, setAmount] = useState('');
+  const [advanceAmount, setAdvanceAmount] = useState('0');
   const [status, setStatus] = useState<VisitStatus>('In Progress');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -48,6 +50,7 @@ export function VisitModal({ open, editingVisit = null, onClose }: VisitModalPro
         setFrameDetails(editingVisit.frameDetails);
         setRemarks(editingVisit.remarks);
         setAmount(editingVisit.amount > 0 ? String(editingVisit.amount) : '');
+        setAdvanceAmount(String(editingVisit.advanceAmount ?? 0));
         setStatus(editingVisit.status);
       } else {
         setVisitDate(getTodayLocalDateISO());
@@ -57,6 +60,7 @@ export function VisitModal({ open, editingVisit = null, onClose }: VisitModalPro
         setFrameDetails('');
         setRemarks('');
         setAmount('');
+        setAdvanceAmount('0');
         setStatus('In Progress');
       }
       if (!dialog.open) dialog.showModal();
@@ -64,6 +68,11 @@ export function VisitModal({ open, editingVisit = null, onClose }: VisitModalPro
       dialog.close();
     }
   }, [open, editingVisit]);
+
+  const numericTotal = Math.max(0, Number(amount) || 0);
+  const numericAdvance = Math.max(0, Number(advanceAmount) || 0);
+  const balanceToCollect = Math.max(0, numericTotal - numericAdvance);
+  const advanceExceedsTotal = numericAdvance > numericTotal;
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -84,7 +93,21 @@ export function VisitModal({ open, editingVisit = null, onClose }: VisitModalPro
 
     const parsedAmount = amount.trim() === '' ? 0 : Number(amount);
     if (!Number.isFinite(parsedAmount) || parsedAmount < 0 || parsedAmount > FIELD_LIMITS.amount.max) {
-      setErrorMsg('Please enter a valid amount in INR (0 to 500,000).');
+      setErrorMsg('Please enter a valid total amount in INR (0 to 500,000).');
+      return;
+    }
+
+    const parsedAdvance = advanceAmount.trim() === '' ? 0 : Number(advanceAmount);
+    if (
+      !Number.isFinite(parsedAdvance) ||
+      parsedAdvance < 0 ||
+      parsedAdvance > FIELD_LIMITS.advanceAmount.max
+    ) {
+      setErrorMsg('Please enter a valid advance amount (0 or more).');
+      return;
+    }
+    if (parsedAdvance > parsedAmount) {
+      setErrorMsg('Advance paid cannot be more than the total amount.');
       return;
     }
 
@@ -96,6 +119,7 @@ export function VisitModal({ open, editingVisit = null, onClose }: VisitModalPro
       frameDetails,
       remarks,
       amount: parsedAmount,
+      advanceAmount: parsedAdvance,
       status,
     };
 
@@ -262,13 +286,13 @@ export function VisitModal({ open, editingVisit = null, onClose }: VisitModalPro
           />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <label
               htmlFor="visit-amount"
               className="font-label text-label-sm uppercase text-on-surface-variant block mb-1"
             >
-              Amount (INR, Optional)
+              Total Amount (₹)
             </label>
             <input
               id="visit-amount"
@@ -279,6 +303,26 @@ export function VisitModal({ open, editingVisit = null, onClose }: VisitModalPro
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               placeholder="e.g. 1800"
+              className="w-full bg-surface-container-low border border-outline-variant px-4 py-2 font-body text-body-md text-on-surface tabular-nums focus:border-primary focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="visit-advance"
+              className="font-label text-label-sm uppercase text-on-surface-variant block mb-1"
+            >
+              Advance Paid (₹)
+            </label>
+            <input
+              id="visit-advance"
+              type="number"
+              min={0}
+              max={FIELD_LIMITS.advanceAmount.max}
+              step="1"
+              value={advanceAmount}
+              onChange={(e) => setAdvanceAmount(e.target.value)}
+              placeholder="0"
               className="w-full bg-surface-container-low border border-outline-variant px-4 py-2 font-body text-body-md text-on-surface tabular-nums focus:border-primary focus:outline-none"
             />
           </div>
@@ -302,6 +346,41 @@ export function VisitModal({ open, editingVisit = null, onClose }: VisitModalPro
                 </option>
               ))}
             </select>
+          </div>
+        </div>
+
+        {/* Automatic Payment Balance Summary */}
+        <div
+          className={`border px-4 py-3 flex flex-wrap items-center justify-between gap-2 bg-surface-container-low ${
+            advanceExceedsTotal ? 'border-error' : 'border-outline-variant'
+          }`}
+        >
+          <span className="font-label text-label-sm uppercase text-on-surface-variant">
+            {advanceExceedsTotal
+              ? 'Advance exceeds total amount'
+              : numericTotal === 0
+                ? 'Balance to Collect'
+                : balanceToCollect === 0
+                  ? 'Payment Status'
+                  : 'Balance to Collect'}
+          </span>
+          <div className="flex items-center gap-3 font-body text-body-sm tabular-nums">
+            <span className="text-on-surface-variant">
+              Total {formatINR(numericTotal)} − Adv {formatINR(numericAdvance)}
+            </span>
+            <strong
+              className={`font-label text-label-lg uppercase ${
+                advanceExceedsTotal
+                  ? 'text-error'
+                  : numericTotal > 0 && balanceToCollect === 0
+                    ? 'text-success'
+                    : 'text-primary'
+              }`}
+            >
+              {numericTotal > 0 && balanceToCollect === 0
+                ? 'Fully Paid'
+                : formatINR(balanceToCollect)}
+            </strong>
           </div>
         </div>
 
