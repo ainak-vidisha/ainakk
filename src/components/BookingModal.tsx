@@ -78,7 +78,8 @@ export function BookingModal({
       setErrorMsg('Please enter a valid phone or WhatsApp number (6–24 digits).');
       return;
     }
-    if (!isValidDateISO(date) || date < today) {
+    const currentToday = getTodayLocalDateISO();
+    if (!isValidDateISO(date) || date < currentToday) {
       setErrorMsg('Please choose today or a future date for your eye test.');
       return;
     }
@@ -100,8 +101,12 @@ export function BookingModal({
       });
       setName('');
       setPhone('');
-    } catch {
-      setErrorMsg('Unable to save your appointment right now. Please call or WhatsApp our studio.');
+    } catch (error) {
+      setErrorMsg(
+        error instanceof Error && error.message
+          ? error.message
+          : 'Unable to save your appointment right now. Please call or WhatsApp our studio.'
+      );
     } finally {
       setSubmitting(false);
     }

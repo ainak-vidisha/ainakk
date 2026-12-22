@@ -173,6 +173,7 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
     cyclePotentialCustomerStatus,
     removePotentialCustomer,
     cycleVisitStatus,
+    markVisitPaidFull,
     removeVisit,
     toggleLeadStatus,
     seedSignatureCatalog,
@@ -1520,12 +1521,12 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
                                 );
                                 const due = Math.max(0, visit.amount - adv);
                                 return (
-                                  <div className="flex flex-col gap-0.5">
+                                  <div className="flex flex-col items-start gap-1">
                                     <span className="text-on-surface font-medium">
                                       {formatINR(visit.amount)}
                                     </span>
                                     <span className="text-on-surface-variant">
-                                      Adv: {formatINR(adv)}
+                                      Paid: {formatINR(adv)}
                                     </span>
                                     <span
                                       className={
@@ -1534,8 +1535,22 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
                                           : 'text-success font-medium'
                                       }
                                     >
-                                      {due > 0 ? `Due: ${formatINR(due)}` : 'Fully Paid'}
+                                      {due > 0 ? `Left: ${formatINR(due)}` : 'Fully Paid'}
                                     </span>
+                                    {due > 0 && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setActionError(null);
+                                          void markVisitPaidFull(visit).catch(() =>
+                                            setActionError('Could not mark visit as paid in full.')
+                                          );
+                                        }}
+                                        className="mt-0.5 inline-flex items-center rounded-full border border-success px-2.5 py-0.5 font-label text-label-sm uppercase text-success hover:bg-success hover:text-on-success transition-colors cursor-pointer whitespace-nowrap"
+                                      >
+                                        Mark Paid Full
+                                      </button>
+                                    )}
                                   </div>
                                 );
                               })()

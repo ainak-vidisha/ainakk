@@ -166,6 +166,7 @@ interface StudioContextValue {
   addVisit: (input: VisitInput) => Promise<void>;
   updateVisit: (visitId: string, input: VisitInput) => Promise<void>;
   cycleVisitStatus: (visitId: string, currentStatus: VisitStatus) => Promise<void>;
+  markVisitPaidFull: (visit: CustomerVisit) => Promise<void>;
   removeVisit: (visitId: string) => Promise<void>;
   addLead: (input: AddLeadInput) => Promise<void>;
   toggleLeadStatus: (leadId: string, currentStatus: 'Awaiting Reply' | 'Replied') => Promise<void>;
@@ -683,6 +684,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           ? input.appointmentDate.trim()
           : today;
 
+      if (targetDate < today) {
+        throw new Error('Scheduled date cannot be in the past.');
+      }
+
       const commonPayload = {
         slot: clampString(input.slot, FIELD_LIMITS.slot.max, '5:00 PM'),
         patronName: clampString(input.patronName, FIELD_LIMITS.patronName.max),
@@ -896,9 +901,13 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     if (!isValidPhone(cleanedPhone)) {
       throw new Error('Please enter a valid phone number (6–24 digits).');
     }
+    const today = getTodayLocalDateISO();
     const visitDate = isValidDateISO(input.visitDate)
       ? input.visitDate.trim()
-      : getTodayLocalDateISO();
+      : today;
+    if (visitDate > today) {
+      throw new Error('Visit date cannot be in the future.');
+    }
     const amount = Math.min(FIELD_LIMITS.amount.max, Math.max(0, Number(input.amount) || 0));
     const advanceAmount = Math.min(
       amount,
@@ -930,9 +939,13 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     if (!isValidPhone(cleanedPhone)) {
       throw new Error('Please enter a valid phone number (6–24 digits).');
     }
+    const today = getTodayLocalDateISO();
     const visitDate = isValidDateISO(input.visitDate)
       ? input.visitDate.trim()
-      : getTodayLocalDateISO();
+      : today;
+    if (visitDate > today) {
+      throw new Error('Visit date cannot be in the future.');
+    }
     const amount = Math.min(FIELD_LIMITS.amount.max, Math.max(0, Number(input.amount) || 0));
     const advanceAmount = Math.min(
       amount,
@@ -972,6 +985,18 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       });
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, `visits/${visitId}`);
+    }
+  }, []);
+
+  const markVisitPaidFull = useCallback(async (visit: CustomerVisit) => {
+    const total = Math.min(FIELD_LIMITS.amount.max, Math.max(0, Number(visit.amount) || 0));
+    try {
+      await updateDoc(doc(db, 'visits', visit.id), {
+        advanceAmount: total,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `visits/${visit.id}`);
     }
   }, []);
 
@@ -1118,6 +1143,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       addVisit,
       updateVisit,
       cycleVisitStatus,
+      markVisitPaidFull,
       removeVisit,
       addLead,
       toggleLeadStatus,
@@ -1161,6 +1187,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       addVisit,
       updateVisit,
       cycleVisitStatus,
+      markVisitPaidFull,
       removeVisit,
       addLead,
       toggleLeadStatus,

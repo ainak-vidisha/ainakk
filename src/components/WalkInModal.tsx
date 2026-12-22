@@ -49,7 +49,8 @@ export function WalkInModal({ open, onClose }: WalkInModalProps) {
       setErrorMsg('Please enter a valid phone number (6–24 digits).');
       return;
     }
-    if (!isValidDateISO(date) || date < today) {
+    const currentToday = getTodayLocalDateISO();
+    if (!isValidDateISO(date) || date < currentToday) {
       setErrorMsg('Please select today or a future date.');
       return;
     }
@@ -71,8 +72,12 @@ export function WalkInModal({ open, onClose }: WalkInModalProps) {
       setPhone('');
       setService('Walk-In Refraction');
       onClose();
-    } catch {
-      setErrorMsg('Failed to save appointment to Firestore. Please retry.');
+    } catch (error) {
+      setErrorMsg(
+        error instanceof Error && error.message
+          ? error.message
+          : 'Failed to save appointment to Firestore. Please retry.'
+      );
     } finally {
       setSubmitting(false);
     }
