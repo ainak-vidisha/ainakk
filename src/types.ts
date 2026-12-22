@@ -25,6 +25,20 @@ export interface EyeTestAppointment {
   service: string;
   phone: string;
   status: AppointmentStatus;
+  appointmentDate?: string;
+  createdAt: string;
+}
+
+export type PotentialCustomerStatus = 'Scheduled' | 'Confirmed' | 'Cancelled';
+
+export interface PotentialCustomer {
+  id: string;
+  appointmentDate: string;
+  slot: string;
+  patronName: string;
+  service: string;
+  phone: string;
+  status: PotentialCustomerStatus;
   createdAt: string;
 }
 

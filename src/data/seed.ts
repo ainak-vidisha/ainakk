@@ -13,6 +13,8 @@ export const STUDIO_CONTACT = {
   addressLine3: 'Vidisha, Madhya Pradesh 464001',
 };
 
+export const STUDIO_LOGO_URL = `${import.meta.env.BASE_URL}assets/aistudio/ainak_69ade386.jpeg`;
+
 export const STUDIO_IMAGES = {
   heroAtelier:
     'https://lh3.googleusercontent.com/aida/ALJJyrBVU4Pp6JFZUa4FiYnf6p1y_YAo0cssu3hOqL4cwuF5E9CW7UZYBFbuHWhDTN4vo5Wip19kp7TOgPj9GILHSJG9KVYQCAArF4HfOmSDbywsHWafJlTs03eFcJmK3oxkaT9N-A-8xjpEVBrgtm4YjqyKQnqse7uRA28ZbWMNrGlqfF1sT9UuBmVL32-5xAX1AlSfmNCsFJLcUosEx3QeFhuCkS_VcmpurQgT0pFSZGb1dXDS9HOmxddIDTYPncyN6w',

@@ -2,7 +2,7 @@ import { X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useStudio } from '../context/StudioContext';
 import { AVAILABLE_TIME_SLOTS } from '../data/seed';
-import { isValidPhone } from '../lib/validation';
+import { formatBookingDate, getTodayLocalDateISO, isValidDateISO, isValidPhone } from '../lib/validation';
 
 interface WalkInModalProps {
   open: boolean;
@@ -12,7 +12,9 @@ interface WalkInModalProps {
 export function WalkInModal({ open, onClose }: WalkInModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const { addAppointment } = useStudio();
+  const today = getTodayLocalDateISO();
   const [name, setName] = useState('');
+  const [date, setDate] = useState(today);
   const [slot, setSlot] = useState<string>('6:00 PM');
   const [phone, setPhone] = useState('');
   const [service, setService] = useState('Walk-In Refraction');
@@ -24,6 +26,7 @@ export function WalkInModal({ open, onClose }: WalkInModalProps) {
     if (!dialog) return;
 
     if (open) {
+      setDate(getTodayLocalDateISO());
       setErrorMsg(null);
       setSubmitting(false);
       if (!dialog.open) dialog.showModal();
@@ -31,6 +34,8 @@ export function WalkInModal({ open, onClose }: WalkInModalProps) {
       dialog.close();
     }
   }, [open]);
+
+  const isFutureDate = date > today;
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -44,6 +49,10 @@ export function WalkInModal({ open, onClose }: WalkInModalProps) {
       setErrorMsg('Please enter a valid phone number (6–24 digits).');
       return;
     }
+    if (!isValidDateISO(date) || date < today) {
+      setErrorMsg('Please select today or a future date.');
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -52,16 +61,18 @@ export function WalkInModal({ open, onClose }: WalkInModalProps) {
         slot,
         phone,
         service,
+        appointmentDate: date,
         initialStatus: 'Checked In',
       });
 
       setName('');
+      setDate(getTodayLocalDateISO());
       setSlot('6:00 PM');
       setPhone('');
       setService('Walk-In Refraction');
       onClose();
     } catch {
-      setErrorMsg('Failed to add walk-in to Firestore queue. Please retry.');
+      setErrorMsg('Failed to save appointment to Firestore. Please retry.');
     } finally {
       setSubmitting(false);
     }
@@ -82,10 +93,12 @@ export function WalkInModal({ open, onClose }: WalkInModalProps) {
       <header className="flex items-start justify-between gap-4 pb-4 border-b border-outline-variant mb-6">
         <div>
           <h2 id="walkin-title" className="font-headline text-headline-md text-on-surface">
-            Add Walk-In Eye Test
+            {isFutureDate ? 'Schedule Future Eye Test' : 'Add Walk-In Eye Test'}
           </h2>
           <p className="font-body text-body-sm text-on-surface-variant">
-            Assigns patron to Gandhi Chowk refraction queue.
+            {isFutureDate
+              ? `Saves patron to Potential Customers for ${formatBookingDate(date)}.`
+              : "Assigns patron to today's Gandhi Chowk refraction queue."}
           </p>
         </div>
         <button
@@ -118,7 +131,24 @@ export function WalkInModal({ open, onClose }: WalkInModalProps) {
           />
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label
+              htmlFor="walkin-date"
+              className="font-label text-label-sm uppercase text-on-surface-variant block mb-1"
+            >
+              Date
+            </label>
+            <input
+              id="walkin-date"
+              type="date"
+              required
+              min={today}
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="w-full bg-surface-container-low border border-outline-variant px-4 py-2 font-body text-body-md text-on-surface tabular-nums focus:border-primary focus:outline-none"
+            />
+          </div>
           <div>
             <label
               htmlFor="walkin-slot"
@@ -139,6 +169,9 @@ export function WalkInModal({ open, onClose }: WalkInModalProps) {
               ))}
             </select>
           </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label
               htmlFor="walkin-phone"
@@ -157,26 +190,26 @@ export function WalkInModal({ open, onClose }: WalkInModalProps) {
               className="w-full bg-surface-container-low border border-outline-variant px-4 py-2 font-body text-body-md text-on-surface tabular-nums focus:border-primary focus:outline-none"
             />
           </div>
-        </div>
 
-        <div>
-          <label
-            htmlFor="walkin-service"
-            className="font-label text-label-sm uppercase text-on-surface-variant block mb-1"
-          >
-            Service
-          </label>
-          <select
-            id="walkin-service"
-            value={service}
-            onChange={(e) => setService(e.target.value)}
-            className="w-full bg-surface-container-low border border-outline-variant px-4 py-2 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
-          >
-            <option value="Walk-In Refraction">Walk-In Refraction</option>
-            <option value="Digital Refraction">Digital Refraction</option>
-            <option value="Contact Lens Fitting">Contact Lens Fitting</option>
-            <option value="Progressive Lens Trial">Progressive Lens Trial</option>
-          </select>
+          <div>
+            <label
+              htmlFor="walkin-service"
+              className="font-label text-label-sm uppercase text-on-surface-variant block mb-1"
+            >
+              Service
+            </label>
+            <select
+              id="walkin-service"
+              value={service}
+              onChange={(e) => setService(e.target.value)}
+              className="w-full bg-surface-container-low border border-outline-variant px-4 py-2 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
+            >
+              <option value="Walk-In Refraction">Walk-In Refraction</option>
+              <option value="Digital Refraction">Digital Refraction</option>
+              <option value="Contact Lens Fitting">Contact Lens Fitting</option>
+              <option value="Progressive Lens Trial">Progressive Lens Trial</option>
+            </select>
+          </div>
         </div>
 
         {errorMsg && (
@@ -198,7 +231,11 @@ export function WalkInModal({ open, onClose }: WalkInModalProps) {
             disabled={submitting}
             className="rounded-full bg-primary px-6 py-2 font-label text-label-lg text-on-primary hover:bg-secondary disabled:opacity-60 transition-colors cursor-pointer"
           >
-            {submitting ? 'Adding...' : 'Add to Queue'}
+            {submitting
+              ? 'Saving...'
+              : isFutureDate
+                ? 'Save Potential Customer'
+                : "Add to Today's Queue"}
           </button>
         </footer>
       </form>

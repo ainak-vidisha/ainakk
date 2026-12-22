@@ -49,6 +49,10 @@ service cloud.firestore {
       return isValidBoundedString(url, 1, 1000) && (url.matches('^https://.+') || url.matches('^/.+'));
     }
 
+    function isValidDateString(val) {
+      return val is string && val.size() == 10 && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
     // --- Entity Validation Blueprints ---
 
     function isValidFrame(data) {
@@ -121,6 +125,7 @@ service cloud.firestore {
         'service',
         'phone',
         'status',
+        'appointmentDate',
         'createdAt',
         'updatedAt'
       ]) &&
@@ -131,6 +136,40 @@ service cloud.firestore {
       data.phone.matches('^[0-9+()\\s-]+$') &&
       data.status is string &&
       data.status in ['Pending', 'Checked In', 'Completed'] &&
+      (!('appointmentDate' in data) || isValidDateString(data.appointmentDate)) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidPotentialCustomer(data) {
+      return data.keys().hasAll([
+        'appointmentDate',
+        'slot',
+        'patronName',
+        'service',
+        'phone',
+        'status',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'appointmentDate',
+        'slot',
+        'patronName',
+        'service',
+        'phone',
+        'status',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidDateString(data.appointmentDate) &&
+      isValidBoundedString(data.slot, 1, 40) &&
+      isValidBoundedString(data.patronName, 1, 80) &&
+      isValidBoundedString(data['service'], 1, 80) &&
+      isValidBoundedString(data.phone, 6, 24) &&
+      data.phone.matches('^[0-9+()\\s-]+$') &&
+      data.status is string &&
+      data.status in ['Scheduled', 'Confirmed', 'Cancelled'] &&
       data.createdAt is timestamp &&
       data.updatedAt is timestamp;
     }
@@ -241,6 +280,7 @@ service cloud.firestore {
             'service',
             'phone',
             'status',
+            'appointmentDate',
             'updatedAt'
           ])
         ) &&
@@ -248,6 +288,44 @@ service cloud.firestore {
 
       allow delete: if isSignedIn() &&
         isValidId(appointmentId) &&
+        isAdmin();
+    }
+
+    // --- Separate Potential Customers / Future Bookings DB: /potentialCustomers/{customerId} ---
+    match /potentialCustomers/{customerId} {
+      allow get: if isSignedIn() && isValidId(customerId) && isAdmin();
+      allow list: if isSignedIn() && isAdmin();
+
+      allow create: if isValidId(customerId) &&
+        isValidPotentialCustomer(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().status == 'Scheduled' ||
+          (isAdmin() && incoming().status in ['Scheduled', 'Confirmed', 'Cancelled'])
+        );
+
+      allow update: if isSignedIn() &&
+        isValidId(customerId) &&
+        isValidPotentialCustomer(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'appointmentDate',
+            'slot',
+            'patronName',
+            'service',
+            'phone',
+            'status',
+            'updatedAt'
+          ])
+        ) &&
+        isAdmin();
+
+      allow delete: if isSignedIn() &&
+        isValidId(customerId) &&
         isAdmin();
     }
 

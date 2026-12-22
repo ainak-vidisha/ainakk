@@ -2,11 +2,12 @@ import { X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useStudio } from '../context/StudioContext';
 import { AVAILABLE_TIME_SLOTS } from '../data/seed';
-import { isValidPhone } from '../lib/validation';
+import { isValidDateISO, isValidPhone, getTodayLocalDateISO, formatBookingDate } from '../lib/validation';
 
 interface BookingModalProps {
   open: boolean;
   defaultSlot: string;
+  defaultDate?: string;
   initialService?: string;
   onClose: () => void;
 }
@@ -18,37 +19,52 @@ const SERVICE_OPTIONS = [
   'Frame Styling & Try-On',
 ];
 
+interface BookingConfirmation {
+  destination: 'appointments' | 'potentialCustomers';
+  appointmentDate: string;
+  slot: string;
+}
+
 export function BookingModal({
   open,
   defaultSlot,
+  defaultDate,
   initialService = 'Digital Refraction',
   onClose,
 }: BookingModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const { addAppointment } = useStudio();
+  const today = getTodayLocalDateISO();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  const [date, setDate] = useState(defaultDate && isValidDateISO(defaultDate) ? defaultDate : today);
   const [slot, setSlot] = useState(defaultSlot);
   const [service, setService] = useState(initialService);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [confirmedSlot, setConfirmedSlot] = useState<string | null>(null);
+  const [confirmation, setConfirmation] = useState<BookingConfirmation | null>(null);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
 
     if (open) {
+      const currentToday = getTodayLocalDateISO();
+      const nextDate =
+        defaultDate && isValidDateISO(defaultDate) && defaultDate >= currentToday
+          ? defaultDate
+          : currentToday;
+      setDate(nextDate);
       setSlot(defaultSlot);
       setService(initialService);
       setSubmitting(false);
       setErrorMsg(null);
-      setConfirmedSlot(null);
+      setConfirmation(null);
       if (!dialog.open) dialog.showModal();
     } else if (dialog.open) {
       dialog.close();
     }
-  }, [open, defaultSlot, initialService]);
+  }, [open, defaultSlot, defaultDate, initialService]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -62,17 +78,26 @@ export function BookingModal({
       setErrorMsg('Please enter a valid phone or WhatsApp number (6–24 digits).');
       return;
     }
+    if (!isValidDateISO(date) || date < today) {
+      setErrorMsg('Please choose today or a future date for your eye test.');
+      return;
+    }
 
     setSubmitting(true);
     try {
-      await addAppointment({
+      const result = await addAppointment({
         patronName: name,
         phone,
         slot,
         service,
+        appointmentDate: date,
         initialStatus: 'Pending',
       });
-      setConfirmedSlot(slot);
+      setConfirmation({
+        destination: result.destination,
+        appointmentDate: result.appointmentDate,
+        slot,
+      });
       setName('');
       setPhone('');
     } catch {
@@ -155,6 +180,24 @@ export function BookingModal({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label
+              htmlFor="patron-date"
+              className="font-label text-label-sm uppercase text-on-surface-variant block mb-1"
+            >
+              Preferred Date
+            </label>
+            <input
+              id="patron-date"
+              type="date"
+              required
+              min={today}
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="w-full bg-surface-container-low border border-outline-variant px-4 py-2.5 font-body text-body-md text-on-surface tabular-nums focus:border-primary focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label
               htmlFor="patron-slot"
               className="font-label text-label-sm uppercase text-on-surface-variant block mb-1"
             >
@@ -164,37 +207,37 @@ export function BookingModal({
               id="patron-slot"
               value={slot}
               onChange={(e) => setSlot(e.target.value)}
-              className="w-full bg-surface-container-low border border-outline-variant px-4 py-2.5 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
+              className="w-full bg-surface-container-low border border-outline-variant px-4 py-2.5 font-body text-body-md text-on-surface tabular-nums focus:border-primary focus:outline-none"
             >
               {AVAILABLE_TIME_SLOTS.map((time) => (
                 <option key={time} value={time}>
-                  Today · {time}
+                  {time}
                 </option>
               ))}
             </select>
           </div>
+        </div>
 
-          <div>
-            <label
-              htmlFor="patron-service"
-              className="font-label text-label-sm uppercase text-on-surface-variant block mb-1"
-            >
-              Service
-            </label>
-            <select
-              id="patron-service"
-              value={service}
-              onChange={(e) => setService(e.target.value)}
-              className="w-full bg-surface-container-low border border-outline-variant px-4 py-2.5 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
-            >
-              {SERVICE_OPTIONS.map((option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ))}
-              {!SERVICE_OPTIONS.includes(service) && <option value={service}>{service}</option>}
-            </select>
-          </div>
+        <div>
+          <label
+            htmlFor="patron-service"
+            className="font-label text-label-sm uppercase text-on-surface-variant block mb-1"
+          >
+            Service
+          </label>
+          <select
+            id="patron-service"
+            value={service}
+            onChange={(e) => setService(e.target.value)}
+            className="w-full bg-surface-container-low border border-outline-variant px-4 py-2.5 font-body text-body-md text-on-surface focus:border-primary focus:outline-none"
+          >
+            {SERVICE_OPTIONS.map((option) => (
+              <option key={option} value={option}>
+                {option}
+              </option>
+            ))}
+            {!SERVICE_OPTIONS.includes(service) && <option value={service}>{service}</option>}
+          </select>
         </div>
 
         {errorMsg && (
@@ -206,13 +249,14 @@ export function BookingModal({
           </div>
         )}
 
-        {confirmedSlot && (
+        {confirmation && (
           <div
             role="status"
             className="bg-surface-container-low border border-success p-4 text-success font-body text-body-sm"
           >
-            Appointment reserved at AINAK Gandhi Chowk for {confirmedSlot}! Our optometrist will
-            confirm via WhatsApp shortly.
+            {confirmation.destination === 'appointments'
+              ? `Added to today's eye-test queue at AINAK Gandhi Chowk for ${confirmation.slot}! Our optometrist will confirm via WhatsApp shortly.`
+              : `Appointment scheduled for ${formatBookingDate(confirmation.appointmentDate)} at ${confirmation.slot}. Our studio will confirm via WhatsApp closer to your visit.`}
           </div>
         )}
 
@@ -222,7 +266,7 @@ export function BookingModal({
             onClick={onClose}
             className="inline-flex items-center justify-center rounded-full border border-outline px-6 py-2.5 text-on-surface hover:bg-surface-container-low transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <span className="font-label text-label-lg">{confirmedSlot ? 'Done' : 'Cancel'}</span>
+            <span className="font-label text-label-lg">{confirmation ? 'Done' : 'Cancel'}</span>
           </button>
           <button
             type="submit"

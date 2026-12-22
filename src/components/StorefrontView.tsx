@@ -1,13 +1,15 @@
-import { ArrowUpRight, Glasses, MessageCircle, Phone, Star } from 'lucide-react';
+import { ArrowUpRight, Calendar, Glasses, MessageCircle, Phone, Star } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useStudio } from '../context/StudioContext';
 import {
   AVAILABLE_TIME_SLOTS,
   STUDIO_CONTACT,
   STUDIO_IMAGES,
+  STUDIO_LOGO_URL,
   buildWhatsAppUrl,
   formatINR,
 } from '../data/seed';
+import { formatBookingDate, getTodayLocalDateISO, isValidDateISO } from '../lib/validation';
 import type { EyewearFrame, FrameFilterCategory } from '../types';
 import { BookingModal } from './BookingModal';
 import { EditorialImage } from './EditorialImage';
@@ -25,7 +27,9 @@ const FILTER_OPTIONS: { id: FrameFilterCategory; label: string }[] = [
 
 export function StorefrontView() {
   const { frames, framesLoading, framesError, addLead } = useStudio();
+  const today = getTodayLocalDateISO();
   const [activeFilter, setActiveFilter] = useState<FrameFilterCategory>('all');
+  const [selectedDate, setSelectedDate] = useState<string>(today);
   const [selectedSlot, setSelectedSlot] = useState<string>('5:00 PM');
   const [inspectedFrame, setInspectedFrame] = useState<EyewearFrame | null>(null);
   const [bookingOpen, setBookingOpen] = useState(false);
@@ -45,7 +49,7 @@ export function StorefrontView() {
     <div className="min-h-screen flex flex-col bg-surface text-on-surface">
       {/* Top Studio Utility Bar & Centered Magazine Masthead */}
       <header className="sticky top-0 z-30 bg-surface/95 backdrop-blur-sm border-b border-outline-variant">
-        <div className="max-w-7xl mx-auto px-4 md:px-10 py-3 md:py-4">
+        <div className="max-w-7xl mx-auto px-4 md:px-10 py-2.5 md:py-3.5">
           <div className="grid grid-cols-3 items-center gap-3 md:gap-4">
             {/* Left Navigation Links */}
             <nav aria-label="Primary sections" className="flex items-center gap-4 lg:gap-6">
@@ -72,13 +76,20 @@ export function StorefrontView() {
             </nav>
 
             {/* Centered Editorial Masthead */}
-            <a href="#top" className="flex flex-col items-center text-center group">
-              <span className="font-display text-headline-lg-mobile md:text-headline-lg text-on-surface tracking-tight leading-none whitespace-nowrap">
-                AINAK
-              </span>
-              <span className="hidden sm:block font-label text-label-sm uppercase text-on-surface-variant mt-1 whitespace-nowrap">
-                Vidisha
-              </span>
+            <a href="#top" className="flex items-center justify-center gap-2 md:gap-2.5 group">
+              <img
+                src={STUDIO_LOGO_URL}
+                alt="AINAK logo"
+                className="w-8 h-8 md:w-10 md:h-10 object-contain invert mix-blend-multiply shrink-0"
+              />
+              <div className="flex flex-col items-start text-left">
+                <span className="font-display text-headline-lg-mobile md:text-headline-lg text-on-surface tracking-tight leading-none whitespace-nowrap">
+                  AINAK
+                </span>
+                <span className="hidden sm:block font-label text-label-sm uppercase text-on-surface-variant mt-0.5 whitespace-nowrap">
+                  Vidisha
+                </span>
+              </div>
             </a>
 
             {/* Right Corner Actions (no admin link exposed to public visitors) */}
@@ -108,10 +119,10 @@ export function StorefrontView() {
 
       <main id="top" className="flex-1">
         {/* Band 1: Passe-Partout Editorial Hero */}
-        <section className="max-w-7xl mx-auto px-4 md:px-10 py-12 md:py-20">
+        <section className="max-w-7xl mx-auto px-4 md:px-10 py-6 md:py-10 lg:py-12">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             {/* Editorial Copy Column */}
-            <div className="lg:col-span-6 flex flex-col items-start gap-6">
+            <div className="lg:col-span-6 flex flex-col items-start gap-4 md:gap-5">
               <div className="inline-flex items-center gap-2 rounded-full border border-outline-variant bg-surface-container-low px-4 py-1.5">
                 <Star
                   className="w-3.5 h-3.5 text-accent fill-accent shrink-0"
@@ -182,15 +193,15 @@ export function StorefrontView() {
 
             {/* Passe-Partout Hero Plate with Offset Hairline */}
             <div className="lg:col-span-6">
-              <div className="border border-outline-variant p-4 bg-surface-container-low">
-                <div className="overflow-hidden aspect-[3/4] bg-surface-container">
+              <div className="border border-outline-variant p-3 md:p-4 bg-surface-container-low">
+                <div className="overflow-hidden aspect-[4/3] lg:aspect-[5/4] lg:max-h-[460px] w-full bg-surface-container">
                   <EditorialImage
                     src={STUDIO_IMAGES.heroAtelier}
                     alt="Tortoiseshell and brushed gold optical frames on warm travertine stone at AINAK Vidisha"
                     title="Atelier Edit · 2026"
                   />
                 </div>
-                <div className="flex items-baseline justify-between gap-4 pt-4">
+                <div className="flex items-baseline justify-between gap-4 pt-3">
                   <span className="font-headline text-headline-sm text-on-surface text-balance">
                     Atelier Edit · 2026
                   </span>
@@ -452,15 +463,49 @@ export function StorefrontView() {
                   Chowk studio. Walk-ins are welcome daily, or reserve your private slot below.
                 </p>
 
-                {/* Quick Inline Slot Picker */}
+                {/* Quick Inline Date & Slot Picker */}
                 <div className="bg-secondary p-6 border border-on-primary/20 flex flex-col gap-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-label text-label-sm uppercase text-primary-container">
-                      Today&apos;s Available Slots
+                      Available Slots · {formatBookingDate(selectedDate)}
                     </span>
                     <span className="font-body text-body-sm text-primary-container tabular-nums">
                       {STUDIO_CONTACT.hours}
                     </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    <label
+                      htmlFor="inline-exam-date"
+                      className="inline-flex items-center gap-1.5 font-label text-label-sm uppercase text-on-primary shrink-0"
+                    >
+                      <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Select Date</span>
+                    </label>
+                    <input
+                      id="inline-exam-date"
+                      type="date"
+                      min={today}
+                      value={selectedDate}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (isValidDateISO(val) && val >= today) {
+                          setSelectedDate(val);
+                        } else {
+                          setSelectedDate(today);
+                        }
+                      }}
+                      className="bg-primary/60 border border-on-primary/40 px-3 py-1.5 font-body text-body-sm text-on-primary tabular-nums focus:border-surface focus:outline-none [color-scheme:dark]"
+                    />
+                    {selectedDate !== today && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDate(today)}
+                        className="font-label text-label-sm uppercase text-primary-container underline underline-offset-4 hover:text-on-primary cursor-pointer"
+                      >
+                        Reset to Today
+                      </button>
+                    )}
                   </div>
 
                   <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2">
@@ -511,10 +556,17 @@ export function StorefrontView() {
       <footer id="atelier" className="bg-surface-container-low border-t border-outline-variant">
         <div className="max-w-7xl mx-auto px-4 md:px-10 py-12">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8 pb-8 border-b border-outline-variant">
-            <div className="md:col-span-5 flex flex-col gap-2">
-              <span className="font-display text-headline-lg-mobile md:text-headline-lg text-on-surface">
-                AINAK
-              </span>
+            <div className="md:col-span-5 flex flex-col gap-3">
+              <div className="flex items-center gap-2.5">
+                <img
+                  src={STUDIO_LOGO_URL}
+                  alt="AINAK logo"
+                  className="w-10 h-10 object-contain invert mix-blend-multiply shrink-0"
+                />
+                <span className="font-display text-headline-lg-mobile md:text-headline-lg text-on-surface leading-none">
+                  AINAK
+                </span>
+              </div>
               <p className="font-headline text-body-lg text-on-surface-variant text-balance">
                 The Complete Eyewear Studio — Vidisha&apos;s destination for architectural frames,
                 Zeiss &amp; Crizal optics, and clinical eye care.
@@ -576,6 +628,7 @@ export function StorefrontView() {
       <BookingModal
         open={bookingOpen}
         defaultSlot={selectedSlot}
+        defaultDate={selectedDate}
         initialService={bookingService}
         onClose={() => setBookingOpen(false)}
       />

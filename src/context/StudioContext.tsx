@@ -40,6 +40,8 @@ import {
   BOOTSTRAPPED_ADMIN_EMAIL,
   FIELD_LIMITS,
   clampString,
+  getTodayLocalDateISO,
+  isValidDateISO,
   isValidPhone,
   parseCategoriesFromLabel,
   sanitizeImageUrl,
@@ -51,6 +53,8 @@ import type {
   EyeTestAppointment,
   EyewearFrame,
   FrameFilterCategory,
+  PotentialCustomer,
+  PotentialCustomerStatus,
   WhatsAppLead,
 } from '../types';
 
@@ -70,7 +74,13 @@ interface AddAppointmentInput {
   slot: string;
   phone: string;
   service: string;
+  appointmentDate?: string;
   initialStatus?: AppointmentStatus;
+}
+
+interface AddAppointmentResult {
+  destination: 'appointments' | 'potentialCustomers';
+  appointmentDate: string;
 }
 
 interface AddLeadInput {
@@ -98,6 +108,9 @@ interface StudioContextValue {
   appointments: EyeTestAppointment[];
   appointmentsLoading: boolean;
 
+  potentialCustomers: PotentialCustomer[];
+  potentialCustomersLoading: boolean;
+
   leads: WhatsAppLead[];
   leadsLoading: boolean;
 
@@ -105,9 +118,15 @@ interface StudioContextValue {
   addFrame: (input: AddFrameInput) => Promise<void>;
   adjustFrameStock: (frameId: string, currentStock: number, delta: number) => Promise<void>;
   removeFrame: (frameId: string) => Promise<void>;
-  addAppointment: (input: AddAppointmentInput) => Promise<void>;
+  addAppointment: (input: AddAppointmentInput) => Promise<AddAppointmentResult>;
   cycleAppointmentStatus: (appointmentId: string, currentStatus: AppointmentStatus) => Promise<void>;
   removeAppointment: (appointmentId: string) => Promise<void>;
+  cyclePotentialCustomerStatus: (
+    customerId: string,
+    currentStatus: PotentialCustomerStatus
+  ) => Promise<void>;
+  promotePotentialCustomerToToday: (customer: PotentialCustomer) => Promise<void>;
+  removePotentialCustomer: (customerId: string) => Promise<void>;
   addLead: (input: AddLeadInput) => Promise<void>;
   toggleLeadStatus: (leadId: string, currentStatus: 'Awaiting Reply' | 'Replied') => Promise<void>;
   seedSignatureCatalog: () => Promise<void>;
@@ -151,6 +170,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
 
   const [appointments, setAppointments] = useState<EyeTestAppointment[]>([]);
   const [appointmentsLoading, setAppointmentsLoading] = useState(false);
+
+  const [potentialCustomers, setPotentialCustomers] = useState<PotentialCustomer[]>([]);
+  const [potentialCustomersLoading, setPotentialCustomersLoading] = useState(false);
 
   const [leads, setLeads] = useState<WhatsAppLead[]>([]);
   const [leadsLoading, setLeadsLoading] = useState(false);
@@ -246,23 +268,31 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     return unsubscribe;
   }, []);
 
-  // 3. Admin-only live listeners (/appointments and /leads) — strictly gated on authReady && isAdmin
+  // 3. Admin-only live listeners (/appointments, /potentialCustomers, /leads) — strictly gated on authReady && isAdmin
   useEffect(() => {
     if (!authReady || !isAdmin) {
       setAppointments([]);
+      setPotentialCustomers([]);
       setLeads([]);
       setAppointmentsLoading(false);
+      setPotentialCustomersLoading(false);
       setLeadsLoading(false);
       return;
     }
 
     setAppointmentsLoading(true);
+    setPotentialCustomersLoading(true);
     setLeadsLoading(true);
 
     const appointmentsQuery = query(
       collection(db, 'appointments'),
       orderBy('createdAt', 'desc'),
       limit(100)
+    );
+    const potentialCustomersQuery = query(
+      collection(db, 'potentialCustomers'),
+      orderBy('appointmentDate', 'asc'),
+      limit(200)
     );
     const leadsQuery = query(
       collection(db, 'leads'),
@@ -286,6 +316,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
             service: String(data.service ?? ''),
             phone: String(data.phone ?? ''),
             status,
+            appointmentDate:
+              typeof data.appointmentDate === 'string' ? data.appointmentDate : undefined,
             createdAt: timestampToIso(data.createdAt),
           };
         });
@@ -295,6 +327,35 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       (error) => {
         setAppointmentsLoading(false);
         handleFirestoreError(error, OperationType.LIST, 'appointments');
+      }
+    );
+
+    const unsubPotential = onSnapshot(
+      potentialCustomersQuery,
+      (snapshot) => {
+        const next: PotentialCustomer[] = snapshot.docs.map((docSnap) => {
+          const data = docSnap.data();
+          const status: PotentialCustomerStatus =
+            data.status === 'Confirmed' || data.status === 'Cancelled'
+              ? data.status
+              : 'Scheduled';
+          return {
+            id: docSnap.id,
+            appointmentDate: String(data.appointmentDate ?? ''),
+            slot: String(data.slot ?? ''),
+            patronName: String(data.patronName ?? ''),
+            service: String(data.service ?? ''),
+            phone: String(data.phone ?? ''),
+            status,
+            createdAt: timestampToIso(data.createdAt),
+          };
+        });
+        setPotentialCustomers(next);
+        setPotentialCustomersLoading(false);
+      },
+      (error) => {
+        setPotentialCustomersLoading(false);
+        handleFirestoreError(error, OperationType.LIST, 'potentialCustomers');
       }
     );
 
@@ -326,6 +387,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
 
     return () => {
       unsubAppts();
+      unsubPotential();
       unsubLeads();
     };
   }, [authReady, isAdmin]);
@@ -468,26 +530,49 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const addAppointment = useCallback(
-    async (input: AddAppointmentInput) => {
+    async (input: AddAppointmentInput): Promise<AddAppointmentResult> => {
       const cleanedPhone = sanitizePhone(input.phone);
       if (!isValidPhone(cleanedPhone)) {
         throw new Error('Please enter a valid phone number (6–24 digits).');
       }
-      const status: AppointmentStatus =
-        isAdmin && input.initialStatus ? input.initialStatus : 'Pending';
+      const today = getTodayLocalDateISO();
+      const targetDate =
+        input.appointmentDate && isValidDateISO(input.appointmentDate)
+          ? input.appointmentDate.trim()
+          : today;
+
+      const commonPayload = {
+        slot: clampString(input.slot, FIELD_LIMITS.slot.max, '5:00 PM'),
+        patronName: clampString(input.patronName, FIELD_LIMITS.patronName.max),
+        service: clampString(input.service, FIELD_LIMITS.service.max, 'Digital Refraction'),
+        phone: cleanedPhone,
+        appointmentDate: targetDate,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+
+      if (targetDate === today) {
+        const status: AppointmentStatus =
+          isAdmin && input.initialStatus ? input.initialStatus : 'Pending';
+        try {
+          await addDoc(collection(db, 'appointments'), {
+            ...commonPayload,
+            status,
+          });
+          return { destination: 'appointments', appointmentDate: targetDate };
+        } catch (error) {
+          handleFirestoreError(error, OperationType.CREATE, 'appointments');
+        }
+      }
 
       try {
-        await addDoc(collection(db, 'appointments'), {
-          slot: clampString(input.slot, FIELD_LIMITS.slot.max, '5:00 PM'),
-          patronName: clampString(input.patronName, FIELD_LIMITS.patronName.max),
-          service: clampString(input.service, FIELD_LIMITS.service.max, 'Digital Refraction'),
-          phone: cleanedPhone,
-          status,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
+        await addDoc(collection(db, 'potentialCustomers'), {
+          ...commonPayload,
+          status: 'Scheduled',
         });
+        return { destination: 'potentialCustomers', appointmentDate: targetDate };
       } catch (error) {
-        handleFirestoreError(error, OperationType.CREATE, 'appointments');
+        handleFirestoreError(error, OperationType.CREATE, 'potentialCustomers');
       }
     },
     [isAdmin]
@@ -518,6 +603,56 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       await deleteDoc(doc(db, 'appointments', appointmentId));
     } catch (error) {
       handleFirestoreError(error, OperationType.DELETE, `appointments/${appointmentId}`);
+    }
+  }, []);
+
+  const cyclePotentialCustomerStatus = useCallback(
+    async (customerId: string, currentStatus: PotentialCustomerStatus) => {
+      const nextStatus: PotentialCustomerStatus =
+        currentStatus === 'Scheduled'
+          ? 'Confirmed'
+          : currentStatus === 'Confirmed'
+            ? 'Cancelled'
+            : 'Scheduled';
+      try {
+        await updateDoc(doc(db, 'potentialCustomers', customerId), {
+          status: nextStatus,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `potentialCustomers/${customerId}`);
+      }
+    },
+    []
+  );
+
+  const promotePotentialCustomerToToday = useCallback(async (customer: PotentialCustomer) => {
+    const today = getTodayLocalDateISO();
+    try {
+      const batch = writeBatch(db);
+      const newApptRef = doc(collection(db, 'appointments'));
+      batch.set(newApptRef, {
+        slot: clampString(customer.slot, FIELD_LIMITS.slot.max, '5:00 PM'),
+        patronName: clampString(customer.patronName, FIELD_LIMITS.patronName.max),
+        service: clampString(customer.service, FIELD_LIMITS.service.max, 'Digital Refraction'),
+        phone: sanitizePhone(customer.phone),
+        status: 'Pending',
+        appointmentDate: today,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      batch.delete(doc(db, 'potentialCustomers', customer.id));
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `potentialCustomers/${customer.id}`);
+    }
+  }, []);
+
+  const removePotentialCustomer = useCallback(async (customerId: string) => {
+    try {
+      await deleteDoc(doc(db, 'potentialCustomers', customerId));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `potentialCustomers/${customerId}`);
     }
   }, []);
 
@@ -632,6 +767,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       framesError,
       appointments,
       appointmentsLoading,
+      potentialCustomers,
+      potentialCustomersLoading,
       leads,
       leadsLoading,
       addFrame,
@@ -640,6 +777,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       addAppointment,
       cycleAppointmentStatus,
       removeAppointment,
+      cyclePotentialCustomerStatus,
+      promotePotentialCustomerToToday,
+      removePotentialCustomer,
       addLead,
       toggleLeadStatus,
       seedSignatureCatalog,
@@ -658,6 +798,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       framesError,
       appointments,
       appointmentsLoading,
+      potentialCustomers,
+      potentialCustomersLoading,
       leads,
       leadsLoading,
       addFrame,
@@ -666,6 +808,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       addAppointment,
       cycleAppointmentStatus,
       removeAppointment,
+      cyclePotentialCustomerStatus,
+      promotePotentialCustomerToToday,
+      removePotentialCustomer,
       addLead,
       toggleLeadStatus,
       seedSignatureCatalog,

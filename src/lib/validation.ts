@@ -71,3 +71,30 @@ export function sanitizeImageUrl(url: string, fallbackUrl: string): string {
   if (FIELD_LIMITS.imageUrl.pattern.test(trimmed)) return trimmed;
   return fallbackUrl;
 }
+
+export const DATE_ISO_PATTERN = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
+
+export function getTodayLocalDateISO(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function isValidDateISO(value: string): boolean {
+  return DATE_ISO_PATTERN.test(value.trim());
+}
+
+export function formatBookingDate(dateIso?: string): string {
+  if (!dateIso || !DATE_ISO_PATTERN.test(dateIso)) return 'Today';
+  const today = getTodayLocalDateISO();
+  if (dateIso === today) return 'Today';
+  const [y, m, d] = dateIso.split('-').map(Number);
+  const dt = new Date(y, m - 1, d);
+  return dt.toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}

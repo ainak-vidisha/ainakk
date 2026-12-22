@@ -2,8 +2,9 @@
 
 ## 1. Data Invariants
 1. **Frames (`/frames/{frameId}`)**: Publicly readable catalog. Only verified admins (`gamerzinfo72@gmail.com` with `email_verified == true`, or UID present in `/admins/{uid}`) may create, update, or delete frames.
-2. **Appointments (`/appointments/{appointmentId}`)**: Contains patron PII (`patronName`, `phone`). Only verified admins may `get`, `list`, `update`, or `delete`. Public visitors may `create` strictly with `status == 'Pending'` and `createdAt == request.time`, `updatedAt == request.time`.
-3. **Leads (`/leads/{leadId}`)**: Storefront concierge inquiries. Only verified admins may `get`, `list`, `update`, or `delete`. Public visitors may `create` strictly with `status == 'Awaiting Reply'` and server timestamps.
+2. **Appointments (`/appointments/{appointmentId}`)**: Today's eye-test queue containing patron PII (`patronName`, `phone`, optional `appointmentDate`). Only verified admins may `get`, `list`, `update`, or `delete`. Public visitors may `create` strictly with `status == 'Pending'` and `createdAt == request.time`, `updatedAt == request.time`.
+3. **Potential Customers (`/potentialCustomers/{customerId}`)**: Separate collection storing future-date eye-exam bookings (`appointmentDate` required in `YYYY-MM-DD`). Only verified admins may `get`, `list`, `update`, or `delete`. Public visitors may `create` strictly with `status == 'Scheduled'` and server timestamps.
+4. **Leads (`/leads/{leadId}`)**: Storefront concierge inquiries. Only verified admins may `get`, `list`, `update`, or `delete`. Public visitors may `create` strictly with `status == 'Awaiting Reply'` and server timestamps.
 4. **Admins (`/admins/{adminUid}`)**: Role registry. Only the bootstrapped verified owner may `list`, `create`, `update`, or `delete` admin records. A signed-in user may `get` only their own `/admins/{uid}` doc.
 5. **Temporal & Schema Integrity**: Every create/update validates strict key sets (`hasAll` + `hasOnly` on create, `affectedKeys().hasOnly(...)` on update), bounded string/list lengths, regex-guarded IDs, and immutable `createdAt`.
 

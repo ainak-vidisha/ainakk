@@ -1,5 +1,7 @@
 import {
   ArrowLeft,
+  ArrowRight,
+  Calendar,
   Eye,
   Glasses,
   LayoutDashboard,
@@ -8,15 +10,17 @@ import {
   MessageCircle,
   Plus,
   Trash2,
+  Users,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useStudio } from '../context/StudioContext';
-import { STUDIO_CONTACT, formatINR } from '../data/seed';
-import type { AppointmentStatus } from '../types';
+import { STUDIO_CONTACT, STUDIO_LOGO_URL, formatINR } from '../data/seed';
+import { formatBookingDate, getTodayLocalDateISO } from '../lib/validation';
+import type { AppointmentStatus, PotentialCustomerStatus } from '../types';
 import { AddFrameModal } from './AddFrameModal';
 import { WalkInModal } from './WalkInModal';
 
-type AdminTab = 'overview' | 'appointments' | 'inventory' | 'inquiries';
+type AdminTab = 'overview' | 'appointments' | 'customers' | 'inventory' | 'inquiries';
 
 interface AdminViewProps {
   onOpenStorefront: () => void;
@@ -25,7 +29,8 @@ interface AdminViewProps {
 const NAV_ITEMS: { id: AdminTab; label: string; heading: string; icon: typeof LayoutDashboard }[] =
   [
     { id: 'overview', label: 'Overview', heading: 'Studio Overview', icon: LayoutDashboard },
-    { id: 'appointments', label: 'Eye-Test Queue', heading: 'Eye-Test Queue', icon: Eye },
+    { id: 'appointments', label: 'Eye-Test Queue', heading: "Today's Eye-Test Queue", icon: Eye },
+    { id: 'customers', label: 'Potential Customers', heading: 'Potential Customers', icon: Users },
     { id: 'inventory', label: 'Frame Inventory', heading: 'Frame Inventory', icon: Glasses },
     { id: 'inquiries', label: 'WhatsApp Leads', heading: 'WhatsApp Leads', icon: MessageCircle },
   ];
@@ -38,6 +43,30 @@ function getStatusPillClasses(status: AppointmentStatus): string {
     return 'bg-primary text-on-primary';
   }
   return 'border border-outline-variant bg-surface-container text-on-surface';
+}
+
+function getCustomerStatusPillClasses(status: PotentialCustomerStatus): string {
+  if (status === 'Confirmed') {
+    return 'bg-success text-on-success';
+  }
+  if (status === 'Cancelled') {
+    return 'border border-error/50 bg-surface-container text-error';
+  }
+  return 'border border-outline-variant bg-surface-container text-on-surface';
+}
+
+function buildCustomerWhatsAppHref(
+  phone: string,
+  patronName: string,
+  dateIso: string,
+  slot: string
+): string {
+  const digits = phone.replace(/\D/g, '');
+  const normalized = digits.length === 10 ? `91${digits}` : digits;
+  const message = encodeURIComponent(
+    `Hello ${patronName}, this is AINAK Vidisha confirming your eye-test booking on ${formatBookingDate(dateIso)} at ${slot}.`
+  );
+  return `https://wa.me/${normalized}?text=${message}`;
 }
 
 export function AdminView({ onOpenStorefront }: AdminViewProps) {
@@ -53,12 +82,17 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
     framesLoading,
     appointments,
     appointmentsLoading,
+    potentialCustomers,
+    potentialCustomersLoading,
     leads,
     leadsLoading,
     adjustFrameStock,
     removeFrame,
     cycleAppointmentStatus,
     removeAppointment,
+    cyclePotentialCustomerStatus,
+    promotePotentialCustomerToToday,
+    removePotentialCustomer,
     toggleLeadStatus,
     seedSignatureCatalog,
     seedSampleQueueAndLeads,
@@ -68,24 +102,54 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
   const [addFrameOpen, setAddFrameOpen] = useState(false);
   const [walkInOpen, setWalkInOpen] = useState(false);
   const [inventorySearch, setInventorySearch] = useState('');
+  const [customerSearch, setCustomerSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'All' | AppointmentStatus>('All');
+  const [customerStatusFilter, setCustomerStatusFilter] = useState<'All' | PotentialCustomerStatus>('All');
   const [seedingCatalog, setSeedingCatalog] = useState(false);
   const [seedingSamples, setSeedingSamples] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  const today = getTodayLocalDateISO();
   const activeMeta = NAV_ITEMS.find((item) => item.id === activeTab) ?? NAV_ITEMS[0];
+
+  const todayAppointments = useMemo(() => {
+    return appointments.filter((a) => !a.appointmentDate || a.appointmentDate === today);
+  }, [appointments, today]);
 
   const metrics = useMemo(() => {
     const totalStock = frames.reduce((sum, f) => sum + f.stock, 0);
     const lowStockCount = frames.filter((f) => f.stock <= 2).length;
     const awaitingCount = leads.filter((l) => l.status === 'Awaiting Reply').length;
-    return { totalStock, lowStockCount, awaitingCount };
-  }, [frames, leads]);
+    const confirmedCustomersCount = potentialCustomers.filter((c) => c.status === 'Confirmed').length;
+    const dueTodayCount = potentialCustomers.filter((c) => c.appointmentDate <= today).length;
+    return {
+      totalStock,
+      lowStockCount,
+      awaitingCount,
+      confirmedCustomersCount,
+      dueTodayCount,
+    };
+  }, [frames, leads, potentialCustomers, today]);
 
   const filteredAppointments = useMemo(() => {
-    if (statusFilter === 'All') return appointments;
-    return appointments.filter((a) => a.status === statusFilter);
-  }, [appointments, statusFilter]);
+    if (statusFilter === 'All') return todayAppointments;
+    return todayAppointments.filter((a) => a.status === statusFilter);
+  }, [todayAppointments, statusFilter]);
+
+  const filteredCustomers = useMemo(() => {
+    const q = customerSearch.trim().toLowerCase();
+    return potentialCustomers.filter((c) => {
+      const matchesStatus = customerStatusFilter === 'All' || c.status === customerStatusFilter;
+      if (!matchesStatus) return false;
+      if (!q) return true;
+      return (
+        c.patronName.toLowerCase().includes(q) ||
+        c.phone.toLowerCase().includes(q) ||
+        c.service.toLowerCase().includes(q) ||
+        c.appointmentDate.toLowerCase().includes(q)
+      );
+    });
+  }, [potentialCustomers, customerSearch, customerStatusFilter]);
 
   const filteredFrames = useMemo(() => {
     const q = inventorySearch.trim().toLowerCase();
@@ -103,8 +167,13 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
   if (!authReady || adminCheckPending) {
     return (
       <div className="min-h-screen bg-surface text-on-surface flex items-center justify-center p-6">
-        <div className="border border-outline-variant bg-surface-container-low px-8 py-10 text-center flex flex-col gap-2">
-          <span className="font-display text-headline-lg text-on-surface">AINAK</span>
+        <div className="border border-outline-variant bg-surface-container-low px-8 py-10 text-center flex flex-col items-center gap-3">
+          <img
+            src={STUDIO_LOGO_URL}
+            alt="AINAK logo"
+            className="w-11 h-11 object-contain invert mix-blend-multiply"
+          />
+          <span className="font-display text-headline-lg text-on-surface leading-none">AINAK</span>
           <span className="font-label text-label-sm uppercase text-on-surface-variant">
             Verifying Studio Credentials...
           </span>
@@ -118,6 +187,11 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
       <div className="min-h-screen bg-surface text-on-surface flex items-center justify-center p-6">
         <div className="max-w-md w-full border border-outline-variant bg-surface-container-low p-8 sm:p-10 flex flex-col items-center text-center gap-6">
           <div className="flex flex-col items-center gap-2">
+            <img
+              src={STUDIO_LOGO_URL}
+              alt="AINAK logo"
+              className="w-14 h-14 object-contain invert mix-blend-multiply"
+            />
             <span className="font-display text-headline-lg text-on-surface leading-none">
               AINAK
             </span>
@@ -166,6 +240,11 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
     return (
       <div className="min-h-screen bg-surface text-on-surface flex items-center justify-center p-6">
         <div className="max-w-md w-full border border-outline-variant bg-surface-container-low p-8 sm:p-10 flex flex-col items-center text-center gap-5">
+          <img
+            src={STUDIO_LOGO_URL}
+            alt="AINAK logo"
+            className="w-12 h-12 object-contain invert mix-blend-multiply"
+          />
           <span className="font-display text-headline-lg text-on-surface leading-none">
             AINAK
           </span>
@@ -196,6 +275,7 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
   }
 
   const showAppointments = activeTab === 'overview' || activeTab === 'appointments';
+  const showCustomers = activeTab === 'overview' || activeTab === 'customers';
   const showInventory = activeTab === 'overview' || activeTab === 'inventory';
   const showInquiries = activeTab === 'overview' || activeTab === 'inquiries';
 
@@ -231,10 +311,17 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
           {/* Brand Anchor */}
           <div className="flex items-center justify-between lg:block pb-4 border-b border-outline-variant">
             <div>
-              <span className="font-display text-headline-lg-mobile md:text-headline-lg text-on-surface block leading-none">
-                AINAK
-              </span>
-              <span className="font-label text-label-sm uppercase text-primary block mt-1">
+              <div className="flex items-center gap-2">
+                <img
+                  src={STUDIO_LOGO_URL}
+                  alt="AINAK logo"
+                  className="w-9 h-9 object-contain invert mix-blend-multiply shrink-0"
+                />
+                <span className="font-display text-headline-lg-mobile md:text-headline-lg text-on-surface block leading-none">
+                  AINAK
+                </span>
+              </div>
+              <span className="font-label text-label-sm uppercase text-primary block mt-1.5">
                 Atelier Backend · Vidisha
               </span>
             </div>
@@ -360,10 +447,10 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
             </div>
           )}
 
-          {/* Glanceable Top Metrics (3 focused hairline cards) */}
+          {/* Glanceable Top Metrics (4 focused hairline cards) */}
           <section
             aria-label="Today's studio metrics"
-            className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch"
+            className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6 items-stretch"
           >
             <article className="bg-surface-container-low border border-outline-variant p-6 flex flex-col justify-between gap-2">
               <span className="font-label text-label-sm uppercase text-on-surface-variant">
@@ -371,9 +458,29 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
               </span>
               <div className="flex items-center justify-between gap-2">
                 <span className="font-display text-headline-lg-mobile md:text-headline-lg text-on-surface tabular-nums">
-                  {appointmentsLoading ? '—' : appointments.length}
+                  {appointmentsLoading ? '—' : todayAppointments.length}
                 </span>
-                <span className="font-body text-body-sm text-success">Digital Refraction</span>
+                <span className="font-body text-body-sm text-success">Today&apos;s Queue</span>
+              </div>
+            </article>
+
+            <article className="bg-surface-container-low border border-outline-variant p-6 flex flex-col justify-between gap-2">
+              <span className="font-label text-label-sm uppercase text-on-surface-variant">
+                Potential Customers
+              </span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-display text-headline-lg-mobile md:text-headline-lg text-on-surface tabular-nums">
+                  {potentialCustomersLoading ? '—' : potentialCustomers.length}
+                </span>
+                {!potentialCustomersLoading && metrics.dueTodayCount > 0 ? (
+                  <span className="inline-flex items-center rounded-full bg-warning text-on-warning px-2.5 py-0.5 font-label text-label-sm uppercase tabular-nums">
+                    {metrics.dueTodayCount} Due
+                  </span>
+                ) : (
+                  <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
+                    {metrics.confirmedCustomersCount} Confirmed
+                  </span>
+                )}
               </div>
             </article>
 
@@ -412,7 +519,7 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
             </article>
           </section>
 
-          {/* Panel 1: Eye-Test Appointments Queue */}
+          {/* Panel 1: Eye-Test Appointments Queue (Today Only) */}
           {showAppointments && (
             <section className="bg-surface border border-outline-variant">
               <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4 border-b border-outline-variant bg-surface-container-low">
@@ -421,13 +528,13 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
                     Eye-Test Queue — Today
                   </h2>
                   <p className="font-body text-body-sm text-on-surface-variant">
-                    Click any status pill to advance patron from Pending to Checked In or
-                    Completed.
+                    Showing only today&apos;s bookings ({formatBookingDate(today)}). Future dates
+                    are saved in Potential Customers.
                   </p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  {!appointmentsLoading && appointments.length === 0 && (
+                  {!appointmentsLoading && todayAppointments.length === 0 && (
                     <button
                       type="button"
                       disabled={seedingSamples}
@@ -496,8 +603,8 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
                           colSpan={5}
                           className="py-8 px-6 text-center font-body text-body-sm text-on-surface-variant"
                         >
-                          No eye-test appointments yet. Storefront bookings and walk-ins appear
-                          here live.
+                          No eye-test appointments scheduled for today yet. Today&apos;s storefront
+                          bookings and walk-ins appear here live.
                         </td>
                       </tr>
                     ) : (
@@ -550,6 +657,206 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
                           </td>
                         </tr>
                       ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
+          {/* Panel 1B: Potential Customers (Future-Date Bookings Database) */}
+          {showCustomers && (
+            <section className="bg-surface border border-outline-variant">
+              <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4 border-b border-outline-variant bg-surface-container-low">
+                <div>
+                  <h2 className="font-headline text-headline-md text-on-surface">
+                    Potential Customers — Upcoming Dates
+                  </h2>
+                  <p className="font-body text-body-sm text-on-surface-variant">
+                    Stored in a separate Firestore collection for future-date bookings. Move a
+                    patron to today&apos;s queue anytime.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {activeTab === 'customers' && potentialCustomers.length > 0 && (
+                    <input
+                      type="search"
+                      value={customerSearch}
+                      onChange={(e) => setCustomerSearch(e.target.value)}
+                      placeholder="Search name, phone, date..."
+                      aria-label="Search potential customers"
+                      className="w-full sm:w-56 bg-surface border border-outline-variant px-3 py-1.5 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
+                    />
+                  )}
+
+                  {activeTab === 'customers' && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {(['All', 'Scheduled', 'Confirmed', 'Cancelled'] as const).map((status) => (
+                        <button
+                          key={status}
+                          type="button"
+                          onClick={() => setCustomerStatusFilter(status)}
+                          className={`rounded-full px-3 py-1 font-label text-label-sm uppercase transition-colors cursor-pointer whitespace-nowrap ${
+                            customerStatusFilter === status
+                              ? 'bg-primary text-on-primary'
+                              : 'border border-outline-variant text-on-surface hover:bg-surface-container'
+                          }`}
+                        >
+                          {status}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-outline-variant bg-surface">
+                      <th className="py-3 px-6 font-label text-label-sm uppercase text-on-surface-variant">
+                        Date &amp; Slot
+                      </th>
+                      <th className="py-3 px-6 font-label text-label-sm uppercase text-on-surface-variant">
+                        Customer
+                      </th>
+                      <th className="py-3 px-6 font-label text-label-sm uppercase text-on-surface-variant">
+                        Service
+                      </th>
+                      <th className="py-3 px-6 font-label text-label-sm uppercase text-on-surface-variant">
+                        Phone
+                      </th>
+                      <th className="py-3 px-6 font-label text-label-sm uppercase text-on-surface-variant text-right">
+                        Status &amp; Actions
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-outline-variant">
+                    {potentialCustomersLoading ? (
+                      <tr>
+                        <td
+                          colSpan={5}
+                          className="py-8 px-6 text-center font-body text-body-sm text-on-surface-variant"
+                        >
+                          Loading potential customers database...
+                        </td>
+                      </tr>
+                    ) : filteredCustomers.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={5}
+                          className="py-8 px-6 text-center font-body text-body-sm text-on-surface-variant"
+                        >
+                          {potentialCustomers.length === 0
+                            ? 'No future-date bookings yet. Customers who select an upcoming date appear here automatically.'
+                            : 'No potential customers match your filter.'}
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredCustomers.map((customer) => {
+                        const isDueToday = customer.appointmentDate === today;
+                        const isPastDue = customer.appointmentDate < today;
+                        return (
+                          <tr key={customer.id} className="hover:bg-surface-container-low/60">
+                            <td className="py-3.5 px-6 whitespace-nowrap">
+                              <div className="flex items-center gap-1.5">
+                                <Calendar
+                                  className="w-3.5 h-3.5 text-primary shrink-0"
+                                  aria-hidden="true"
+                                />
+                                <span className="font-body text-body-sm text-on-surface tabular-nums">
+                                  {formatBookingDate(customer.appointmentDate)}
+                                </span>
+                                {(isDueToday || isPastDue) && (
+                                  <span className="inline-flex items-center rounded-full bg-warning text-on-warning px-2 py-0.5 font-label text-label-sm uppercase">
+                                    {isDueToday ? 'Due Today' : 'Past Due'}
+                                  </span>
+                                )}
+                              </div>
+                              <span className="font-body text-body-sm text-on-surface-variant tabular-nums block pl-5">
+                                {customer.slot}
+                              </span>
+                            </td>
+                            <td className="py-3.5 px-6 font-body text-body-md text-on-surface whitespace-nowrap">
+                              {customer.patronName}
+                            </td>
+                            <td className="py-3.5 px-6 font-body text-body-sm text-on-surface-variant whitespace-nowrap">
+                              {customer.service}
+                            </td>
+                            <td className="py-3.5 px-6 whitespace-nowrap">
+                              <div className="inline-flex items-center gap-2">
+                                <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
+                                  {customer.phone}
+                                </span>
+                                <a
+                                  href={buildCustomerWhatsAppHref(
+                                    customer.phone,
+                                    customer.patronName,
+                                    customer.appointmentDate,
+                                    customer.slot
+                                  )}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  aria-label={`Message ${customer.patronName} on WhatsApp`}
+                                  className="inline-flex items-center justify-center w-7 h-7 rounded-full border border-primary/40 text-primary hover:bg-primary hover:text-on-primary transition-colors"
+                                >
+                                  <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                                </a>
+                              </div>
+                            </td>
+                            <td className="py-3.5 px-6 text-right whitespace-nowrap">
+                              <div className="inline-flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setActionError(null);
+                                    void cyclePotentialCustomerStatus(
+                                      customer.id,
+                                      customer.status
+                                    ).catch(() =>
+                                      setActionError('Could not update customer status.')
+                                    );
+                                  }}
+                                  className={`inline-flex items-center rounded-full px-3 py-1 font-label text-label-sm uppercase transition-colors cursor-pointer whitespace-nowrap ${getCustomerStatusPillClasses(
+                                    customer.status
+                                  )}`}
+                                >
+                                  {customer.status}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setActionError(null);
+                                    void promotePotentialCustomerToToday(customer).catch(() =>
+                                      setActionError("Could not move customer to today's queue.")
+                                    );
+                                  }}
+                                  className="inline-flex items-center gap-1 rounded-full border border-primary px-3 py-1 font-label text-label-sm uppercase text-primary hover:bg-primary hover:text-on-primary transition-colors cursor-pointer whitespace-nowrap"
+                                >
+                                  <span>Move to Today</span>
+                                  <ArrowRight className="w-3 h-3" aria-hidden="true" />
+                                </button>
+                                {activeTab === 'customers' && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setActionError(null);
+                                      void removePotentialCustomer(customer.id).catch(() =>
+                                        setActionError('Could not remove potential customer.')
+                                      );
+                                    }}
+                                    aria-label={`Remove ${customer.patronName} from potential customers`}
+                                    className="inline-flex items-center justify-center w-7 h-7 rounded-full border border-outline-variant text-on-surface-variant hover:text-error hover:border-error transition-colors cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
                     )}
                   </tbody>
                 </table>
