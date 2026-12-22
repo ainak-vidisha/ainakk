@@ -203,6 +203,46 @@ service cloud.firestore {
       data.updatedAt is timestamp;
     }
 
+    function isValidVisit(data) {
+      return data.keys().hasAll([
+        'visitDate',
+        'customerName',
+        'phone',
+        'visitType',
+        'frameDetails',
+        'remarks',
+        'amount',
+        'status',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'visitDate',
+        'customerName',
+        'phone',
+        'visitType',
+        'frameDetails',
+        'remarks',
+        'amount',
+        'status',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidDateString(data.visitDate) &&
+      isValidBoundedString(data.customerName, 1, 80) &&
+      isValidBoundedString(data.phone, 6, 24) &&
+      data.phone.matches('^[0-9+()\\s-]+$') &&
+      data.visitType is string &&
+      data.visitType in ['Lens Change', 'New Frame', 'Repair / Adjustment', 'Eye Exam', 'Contact Lenses', 'Other'] &&
+      isValidBoundedString(data.frameDetails, 0, 120) &&
+      isValidBoundedString(data.remarks, 0, 500) &&
+      data.amount is number && data.amount >= 0 && data.amount <= 500000 &&
+      data.status is string &&
+      data.status in ['In Progress', 'Ready for Pickup', 'Delivered'] &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
     function isValidAdminRecord(data) {
       return data.keys().hasAll(['email', 'addedBy', 'createdAt']) &&
       data.keys().hasOnly(['email', 'addedBy', 'createdAt']) &&
@@ -350,6 +390,44 @@ service cloud.firestore {
 
       allow delete: if isSignedIn() &&
         isValidId(leadId) &&
+        isAdmin();
+    }
+
+    // --- Private In-Store Visit Log: /visits/{visitId} ---
+    match /visits/{visitId} {
+      allow get: if isSignedIn() && isValidId(visitId) && isAdmin();
+      allow list: if isSignedIn() && isAdmin();
+
+      allow create: if isSignedIn() &&
+        isValidId(visitId) &&
+        isValidVisit(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+
+      allow update: if isSignedIn() &&
+        isValidId(visitId) &&
+        isValidVisit(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'visitDate',
+            'customerName',
+            'phone',
+            'visitType',
+            'frameDetails',
+            'remarks',
+            'amount',
+            'status',
+            'updatedAt'
+          ])
+        ) &&
+        isAdmin();
+
+      allow delete: if isSignedIn() &&
+        isValidId(visitId) &&
         isAdmin();
     }
 

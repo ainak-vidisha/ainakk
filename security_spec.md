@@ -5,8 +5,9 @@
 2. **Appointments (`/appointments/{appointmentId}`)**: Today's eye-test queue containing patron PII (`patronName`, `phone`, optional `appointmentDate`). Only verified admins may `get`, `list`, `update`, or `delete`. Public visitors may `create` strictly with `status == 'Pending'` and `createdAt == request.time`, `updatedAt == request.time`.
 3. **Potential Customers (`/potentialCustomers/{customerId}`)**: Separate collection storing future-date eye-exam bookings (`appointmentDate` required in `YYYY-MM-DD`). Only verified admins may `get`, `list`, `update`, or `delete`. Public visitors may `create` strictly with `status == 'Scheduled'` and server timestamps.
 4. **Leads (`/leads/{leadId}`)**: Storefront concierge inquiries. Only verified admins may `get`, `list`, `update`, or `delete`. Public visitors may `create` strictly with `status == 'Awaiting Reply'` and server timestamps.
-4. **Admins (`/admins/{adminUid}`)**: Role registry. Only the bootstrapped verified owner may `list`, `create`, `update`, or `delete` admin records. A signed-in user may `get` only their own `/admins/{uid}` doc.
-5. **Temporal & Schema Integrity**: Every create/update validates strict key sets (`hasAll` + `hasOnly` on create, `affectedKeys().hasOnly(...)` on update), bounded string/list lengths, regex-guarded IDs, and immutable `createdAt`.
+5. **Customer Visits (`/visits/{visitId}`)**: In-store service log (lens changes, repairs, new frames, remarks, amounts, pickup status). Strictly admin-only for `get`, `list`, `create`, `update`, and `delete` with bounded fields and immutable `createdAt`.
+6. **Admins (`/admins/{adminUid}`)**: Role registry. Only the bootstrapped verified owner may `list`, `create`, `update`, or `delete` admin records. A signed-in user may `get` only their own `/admins/{uid}` doc.
+7. **Temporal & Schema Integrity**: Every create/update validates strict key sets (`hasAll` + `hasOnly` on create, `affectedKeys().hasOnly(...)` on update), bounded string/list lengths, regex-guarded IDs, and immutable `createdAt`.
 
 ## 2. The "Dirty Dozen" Attack Payloads (All Must Fail with PERMISSION_DENIED)
 1. Unauthenticated `create` on `/frames/frame-evil` (attempts catalog injection).

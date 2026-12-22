@@ -52,6 +52,29 @@ export interface WhatsAppLead {
   createdAt: string;
 }
 
+export type VisitType =
+  | 'Lens Change'
+  | 'New Frame'
+  | 'Repair / Adjustment'
+  | 'Eye Exam'
+  | 'Contact Lenses'
+  | 'Other';
+
+export type VisitStatus = 'In Progress' | 'Ready for Pickup' | 'Delivered';
+
+export interface CustomerVisit {
+  id: string;
+  visitDate: string;
+  customerName: string;
+  phone: string;
+  visitType: VisitType;
+  frameDetails: string;
+  remarks: string;
+  amount: number;
+  status: VisitStatus;
+  createdAt: string;
+}
+
 export interface StudioState {
   frames: EyewearFrame[];
   appointments: EyeTestAppointment[];

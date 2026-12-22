@@ -2,12 +2,14 @@ import {
   ArrowLeft,
   ArrowRight,
   Calendar,
+  ClipboardList,
   Eye,
   Glasses,
   LayoutDashboard,
   Lock,
   LogOut,
   MessageCircle,
+  Pencil,
   Plus,
   Trash2,
   Users,
@@ -16,11 +18,17 @@ import { useMemo, useState } from 'react';
 import { useStudio } from '../context/StudioContext';
 import { STUDIO_CONTACT, STUDIO_LOGO_URL, formatINR } from '../data/seed';
 import { formatBookingDate, getTodayLocalDateISO } from '../lib/validation';
-import type { AppointmentStatus, PotentialCustomerStatus } from '../types';
+import type {
+  AppointmentStatus,
+  CustomerVisit,
+  PotentialCustomerStatus,
+  VisitStatus,
+} from '../types';
 import { AddFrameModal } from './AddFrameModal';
+import { VisitModal } from './VisitModal';
 import { WalkInModal } from './WalkInModal';
 
-type AdminTab = 'overview' | 'appointments' | 'customers' | 'inventory' | 'inquiries';
+type AdminTab = 'overview' | 'appointments' | 'customers' | 'visits' | 'inventory' | 'inquiries';
 
 interface AdminViewProps {
   onOpenStorefront: () => void;
@@ -31,6 +39,7 @@ const NAV_ITEMS: { id: AdminTab; label: string; heading: string; icon: typeof La
     { id: 'overview', label: 'Overview', heading: 'Studio Overview', icon: LayoutDashboard },
     { id: 'appointments', label: 'Eye-Test Queue', heading: "Today's Eye-Test Queue", icon: Eye },
     { id: 'customers', label: 'Potential Customers', heading: 'Potential Customers', icon: Users },
+    { id: 'visits', label: 'Customer Visits', heading: 'Customer Visits & Jobs', icon: ClipboardList },
     { id: 'inventory', label: 'Frame Inventory', heading: 'Frame Inventory', icon: Glasses },
     { id: 'inquiries', label: 'WhatsApp Leads', heading: 'WhatsApp Leads', icon: MessageCircle },
   ];
@@ -55,6 +64,16 @@ function getCustomerStatusPillClasses(status: PotentialCustomerStatus): string {
   return 'border border-outline-variant bg-surface-container text-on-surface';
 }
 
+function getVisitStatusPillClasses(status: VisitStatus): string {
+  if (status === 'Delivered') {
+    return 'bg-success text-on-success';
+  }
+  if (status === 'Ready for Pickup') {
+    return 'bg-primary text-on-primary';
+  }
+  return 'border border-outline-variant bg-surface-container text-on-surface';
+}
+
 function buildCustomerWhatsAppHref(
   phone: string,
   patronName: string,
@@ -67,6 +86,16 @@ function buildCustomerWhatsAppHref(
     `Hello ${patronName}, this is AINAK Vidisha confirming your eye-test booking on ${formatBookingDate(dateIso)} at ${slot}.`
   );
   return `https://wa.me/${normalized}?text=${message}`;
+}
+
+function buildVisitWhatsAppHref(visit: CustomerVisit): string {
+  const digits = visit.phone.replace(/\D/g, '');
+  const normalized = digits.length === 10 ? `91${digits}` : digits;
+  const text =
+    visit.status === 'Ready for Pickup'
+      ? `Hello ${visit.customerName}, your eyewear (${visit.visitType}${visit.frameDetails ? ` - ${visit.frameDetails}` : ''}) is ready for pickup at AINAK Vidisha!`
+      : `Hello ${visit.customerName}, this is AINAK Vidisha regarding your ${visit.visitType.toLowerCase()} record from ${formatBookingDate(visit.visitDate)}.`;
+  return `https://wa.me/${normalized}?text=${encodeURIComponent(text)}`;
 }
 
 export function AdminView({ onOpenStorefront }: AdminViewProps) {
@@ -84,6 +113,8 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
     appointmentsLoading,
     potentialCustomers,
     potentialCustomersLoading,
+    visits,
+    visitsLoading,
     leads,
     leadsLoading,
     adjustFrameStock,
@@ -93,6 +124,8 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
     cyclePotentialCustomerStatus,
     promotePotentialCustomerToToday,
     removePotentialCustomer,
+    cycleVisitStatus,
+    removeVisit,
     toggleLeadStatus,
     seedSignatureCatalog,
     seedSampleQueueAndLeads,
@@ -101,10 +134,14 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [addFrameOpen, setAddFrameOpen] = useState(false);
   const [walkInOpen, setWalkInOpen] = useState(false);
+  const [visitModalOpen, setVisitModalOpen] = useState(false);
+  const [editingVisit, setEditingVisit] = useState<CustomerVisit | null>(null);
   const [inventorySearch, setInventorySearch] = useState('');
   const [customerSearch, setCustomerSearch] = useState('');
+  const [visitSearch, setVisitSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'All' | AppointmentStatus>('All');
   const [customerStatusFilter, setCustomerStatusFilter] = useState<'All' | PotentialCustomerStatus>('All');
+  const [visitStatusFilter, setVisitStatusFilter] = useState<'All' | VisitStatus>('All');
   const [seedingCatalog, setSeedingCatalog] = useState(false);
   const [seedingSamples, setSeedingSamples] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -122,14 +159,18 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
     const awaitingCount = leads.filter((l) => l.status === 'Awaiting Reply').length;
     const confirmedCustomersCount = potentialCustomers.filter((c) => c.status === 'Confirmed').length;
     const dueTodayCount = potentialCustomers.filter((c) => c.appointmentDate <= today).length;
+    const activeVisitsCount = visits.filter((v) => v.status !== 'Delivered').length;
+    const readyForPickupCount = visits.filter((v) => v.status === 'Ready for Pickup').length;
     return {
       totalStock,
       lowStockCount,
       awaitingCount,
       confirmedCustomersCount,
       dueTodayCount,
+      activeVisitsCount,
+      readyForPickupCount,
     };
-  }, [frames, leads, potentialCustomers, today]);
+  }, [frames, leads, potentialCustomers, visits, today]);
 
   const filteredAppointments = useMemo(() => {
     if (statusFilter === 'All') return todayAppointments;
@@ -150,6 +191,23 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
       );
     });
   }, [potentialCustomers, customerSearch, customerStatusFilter]);
+
+  const filteredVisits = useMemo(() => {
+    const q = visitSearch.trim().toLowerCase();
+    return visits.filter((v) => {
+      const matchesStatus = visitStatusFilter === 'All' || v.status === visitStatusFilter;
+      if (!matchesStatus) return false;
+      if (!q) return true;
+      return (
+        v.customerName.toLowerCase().includes(q) ||
+        v.phone.toLowerCase().includes(q) ||
+        v.visitType.toLowerCase().includes(q) ||
+        v.frameDetails.toLowerCase().includes(q) ||
+        v.remarks.toLowerCase().includes(q) ||
+        v.visitDate.toLowerCase().includes(q)
+      );
+    });
+  }, [visits, visitSearch, visitStatusFilter]);
 
   const filteredFrames = useMemo(() => {
     const q = inventorySearch.trim().toLowerCase();
@@ -276,8 +334,19 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
 
   const showAppointments = activeTab === 'overview' || activeTab === 'appointments';
   const showCustomers = activeTab === 'overview' || activeTab === 'customers';
+  const showVisits = activeTab === 'overview' || activeTab === 'visits';
   const showInventory = activeTab === 'overview' || activeTab === 'inventory';
   const showInquiries = activeTab === 'overview' || activeTab === 'inquiries';
+
+  const openNewVisitModal = () => {
+    setEditingVisit(null);
+    setVisitModalOpen(true);
+  };
+
+  const openEditVisitModal = (visit: CustomerVisit) => {
+    setEditingVisit(visit);
+    setVisitModalOpen(true);
+  };
 
   const handleSeedCatalog = async () => {
     setSeedingCatalog(true);
@@ -419,6 +488,15 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
+                onClick={openNewVisitModal}
+                className="inline-flex items-center justify-center gap-1.5 rounded-full border border-primary bg-transparent text-primary px-5 py-2.5 transition-colors hover:bg-primary hover:text-on-primary whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <ClipboardList className="w-4 h-4" aria-hidden="true" />
+                <span className="font-label text-label-lg">Log Visit</span>
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setWalkInOpen(true)}
                 className="inline-flex items-center justify-center rounded-full border border-outline bg-transparent text-on-surface px-5 py-2.5 transition-colors hover:bg-surface-container-low whitespace-nowrap shrink-0 cursor-pointer"
               >
@@ -447,12 +525,12 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
             </div>
           )}
 
-          {/* Glanceable Top Metrics (4 focused hairline cards) */}
+          {/* Glanceable Top Metrics (5 focused hairline cards) */}
           <section
             aria-label="Today's studio metrics"
-            className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6 items-stretch"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 items-stretch"
           >
-            <article className="bg-surface-container-low border border-outline-variant p-6 flex flex-col justify-between gap-2">
+            <article className="bg-surface-container-low border border-outline-variant p-5 flex flex-col justify-between gap-2">
               <span className="font-label text-label-sm uppercase text-on-surface-variant">
                 Today&apos;s Eye Tests
               </span>
@@ -460,11 +538,11 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
                 <span className="font-display text-headline-lg-mobile md:text-headline-lg text-on-surface tabular-nums">
                   {appointmentsLoading ? '—' : todayAppointments.length}
                 </span>
-                <span className="font-body text-body-sm text-success">Today&apos;s Queue</span>
+                <span className="font-body text-body-sm text-success">Today</span>
               </div>
             </article>
 
-            <article className="bg-surface-container-low border border-outline-variant p-6 flex flex-col justify-between gap-2">
+            <article className="bg-surface-container-low border border-outline-variant p-5 flex flex-col justify-between gap-2">
               <span className="font-label text-label-sm uppercase text-on-surface-variant">
                 Potential Customers
               </span>
@@ -478,15 +556,35 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
                   </span>
                 ) : (
                   <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
-                    {metrics.confirmedCustomersCount} Confirmed
+                    {metrics.confirmedCustomersCount} Conf.
                   </span>
                 )}
               </div>
             </article>
 
-            <article className="bg-surface-container-low border border-outline-variant p-6 flex flex-col justify-between gap-2">
+            <article className="bg-surface-container-low border border-outline-variant p-5 flex flex-col justify-between gap-2">
               <span className="font-label text-label-sm uppercase text-on-surface-variant">
-                Curated Stock Count
+                Active Visits
+              </span>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-display text-headline-lg-mobile md:text-headline-lg text-on-surface tabular-nums">
+                  {visitsLoading ? '—' : metrics.activeVisitsCount}
+                </span>
+                {!visitsLoading && metrics.readyForPickupCount > 0 ? (
+                  <span className="inline-flex items-center rounded-full bg-primary text-on-primary px-2.5 py-0.5 font-label text-label-sm uppercase tabular-nums">
+                    {metrics.readyForPickupCount} Ready
+                  </span>
+                ) : (
+                  <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
+                    {visits.length} Total
+                  </span>
+                )}
+              </div>
+            </article>
+
+            <article className="bg-surface-container-low border border-outline-variant p-5 flex flex-col justify-between gap-2">
+              <span className="font-label text-label-sm uppercase text-on-surface-variant">
+                Curated Stock
               </span>
               <div className="flex items-center justify-between gap-2">
                 <span className="font-display text-headline-lg-mobile md:text-headline-lg text-on-surface tabular-nums">
@@ -494,26 +592,26 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
                 </span>
                 {!framesLoading && metrics.lowStockCount > 0 ? (
                   <span className="inline-flex items-center rounded-full bg-warning text-on-warning px-2.5 py-0.5 font-label text-label-sm uppercase tabular-nums">
-                    {metrics.lowStockCount} Low Stock
+                    {metrics.lowStockCount} Low
                   </span>
                 ) : (
                   <span className="font-body text-body-sm text-success">
-                    {frames.length === 0 ? 'Catalog Empty' : 'Healthy Stock'}
+                    {frames.length === 0 ? 'Empty' : 'Healthy'}
                   </span>
                 )}
               </div>
             </article>
 
-            <article className="bg-surface-container-low border border-outline-variant p-6 flex flex-col justify-between gap-2">
+            <article className="bg-surface-container-low border border-outline-variant p-5 flex flex-col justify-between gap-2">
               <span className="font-label text-label-sm uppercase text-on-surface-variant">
-                WhatsApp Concierge
+                WhatsApp Leads
               </span>
               <div className="flex items-center justify-between gap-2">
                 <span className="font-display text-headline-lg-mobile md:text-headline-lg text-on-surface tabular-nums">
                   {leadsLoading ? '—' : leads.length}
                 </span>
                 <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
-                  {metrics.awaitingCount} Awaiting Reply
+                  {metrics.awaitingCount} Open
                 </span>
               </div>
             </article>
@@ -864,6 +962,199 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
             </section>
           )}
 
+          {/* Panel 1C: Customer Visits & Service Log (Admin-Only Firestore Collection) */}
+          {showVisits && (
+            <section className="bg-surface border border-outline-variant">
+              <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4 border-b border-outline-variant bg-surface-container-low">
+                <div>
+                  <h2 className="font-headline text-headline-md text-on-surface">
+                    Customer Visits &amp; Service Log
+                  </h2>
+                  <p className="font-body text-body-sm text-on-surface-variant">
+                    Record every visit — lens changes, repairs, frame orders, remarks, and pickup
+                    status.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {activeTab === 'visits' && visits.length > 0 && (
+                    <input
+                      type="search"
+                      value={visitSearch}
+                      onChange={(e) => setVisitSearch(e.target.value)}
+                      placeholder="Search name, phone, remarks..."
+                      aria-label="Search customer visits"
+                      className="w-full sm:w-56 bg-surface border border-outline-variant px-3 py-1.5 font-body text-body-sm text-on-surface focus:border-primary focus:outline-none"
+                    />
+                  )}
+
+                  {activeTab === 'visits' && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {(['All', 'In Progress', 'Ready for Pickup', 'Delivered'] as const).map(
+                        (status) => (
+                          <button
+                            key={status}
+                            type="button"
+                            onClick={() => setVisitStatusFilter(status)}
+                            className={`rounded-full px-3 py-1 font-label text-label-sm uppercase transition-colors cursor-pointer whitespace-nowrap ${
+                              visitStatusFilter === status
+                                ? 'bg-primary text-on-primary'
+                                : 'border border-outline-variant text-on-surface hover:bg-surface-container'
+                            }`}
+                          >
+                            {status}
+                          </button>
+                        )
+                      )}
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={openNewVisitModal}
+                    className="inline-flex items-center gap-1 rounded-full bg-primary text-on-primary px-4 py-1.5 font-label text-label-sm uppercase hover:bg-secondary transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Log Visit</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-outline-variant bg-surface">
+                      <th className="py-3 px-6 font-label text-label-sm uppercase text-on-surface-variant">
+                        Date &amp; Type
+                      </th>
+                      <th className="py-3 px-6 font-label text-label-sm uppercase text-on-surface-variant">
+                        Customer
+                      </th>
+                      <th className="py-3 px-6 font-label text-label-sm uppercase text-on-surface-variant">
+                        Frame &amp; Remarks
+                      </th>
+                      <th className="py-3 px-6 font-label text-label-sm uppercase text-on-surface-variant">
+                        Amount
+                      </th>
+                      <th className="py-3 px-6 font-label text-label-sm uppercase text-on-surface-variant text-right">
+                        Status &amp; Actions
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-outline-variant">
+                    {visitsLoading ? (
+                      <tr>
+                        <td
+                          colSpan={5}
+                          className="py-8 px-6 text-center font-body text-body-sm text-on-surface-variant"
+                        >
+                          Loading customer visit log...
+                        </td>
+                      </tr>
+                    ) : filteredVisits.length === 0 ? (
+                      <tr>
+                        <td
+                          colSpan={5}
+                          className="py-8 px-6 text-center font-body text-body-sm text-on-surface-variant"
+                        >
+                          {visits.length === 0
+                            ? 'No visits logged yet. Click "Log Visit" to record a lens change, repair, or customer visit.'
+                            : 'No visit records match your search.'}
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredVisits.map((visit) => (
+                        <tr key={visit.id} className="hover:bg-surface-container-low/60 align-top">
+                          <td className="py-3.5 px-6 whitespace-nowrap">
+                            <span className="font-body text-body-sm text-on-surface tabular-nums block">
+                              {formatBookingDate(visit.visitDate)}
+                            </span>
+                            <span className="font-label text-label-sm uppercase text-primary block mt-0.5">
+                              {visit.visitType}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-6 whitespace-nowrap">
+                            <span className="font-body text-body-md text-on-surface block">
+                              {visit.customerName}
+                            </span>
+                            <div className="inline-flex items-center gap-2 mt-0.5">
+                              <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
+                                {visit.phone}
+                              </span>
+                              <a
+                                href={buildVisitWhatsAppHref(visit)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label={`Message ${visit.customerName} on WhatsApp`}
+                                className="inline-flex items-center justify-center w-6 h-6 rounded-full border border-primary/40 text-primary hover:bg-primary hover:text-on-primary transition-colors"
+                              >
+                                <MessageCircle className="w-3 h-3" aria-hidden="true" />
+                              </a>
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-6 max-w-xs">
+                            {visit.frameDetails && (
+                              <span className="font-body text-body-sm text-on-surface block font-medium">
+                                {visit.frameDetails}
+                              </span>
+                            )}
+                            <span className="font-body text-body-sm text-on-surface-variant block break-words">
+                              {visit.remarks || (visit.frameDetails ? '' : '—')}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-6 font-body text-body-sm text-on-surface tabular-nums whitespace-nowrap">
+                            {visit.amount > 0 ? formatINR(visit.amount) : '—'}
+                          </td>
+                          <td className="py-3.5 px-6 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setActionError(null);
+                                  void cycleVisitStatus(visit.id, visit.status).catch(() =>
+                                    setActionError('Could not update visit status.')
+                                  );
+                                }}
+                                className={`inline-flex items-center rounded-full px-3 py-1 font-label text-label-sm uppercase transition-colors cursor-pointer whitespace-nowrap ${getVisitStatusPillClasses(
+                                  visit.status
+                                )}`}
+                              >
+                                {visit.status}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => openEditVisitModal(visit)}
+                                aria-label={`Edit visit for ${visit.customerName}`}
+                                className="inline-flex items-center justify-center w-7 h-7 rounded-full border border-outline-variant text-on-surface-variant hover:text-primary hover:border-primary transition-colors cursor-pointer"
+                              >
+                                <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                              </button>
+                              {activeTab === 'visits' && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setActionError(null);
+                                    void removeVisit(visit.id).catch(() =>
+                                      setActionError('Could not delete visit record.')
+                                    );
+                                  }}
+                                  aria-label={`Delete visit for ${visit.customerName}`}
+                                  className="inline-flex items-center justify-center w-7 h-7 rounded-full border border-outline-variant text-on-surface-variant hover:text-error hover:border-error transition-colors cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
           {/* Panel 2: Frame Inventory Table */}
           {showInventory && (
             <section className="bg-surface border border-outline-variant">
@@ -1090,6 +1381,14 @@ export function AdminView({ onOpenStorefront }: AdminViewProps) {
 
       <AddFrameModal open={addFrameOpen} onClose={() => setAddFrameOpen(false)} />
       <WalkInModal open={walkInOpen} onClose={() => setWalkInOpen(false)} />
+      <VisitModal
+        open={visitModalOpen}
+        editingVisit={editingVisit}
+        onClose={() => {
+          setVisitModalOpen(false);
+          setEditingVisit(null);
+        }}
+      />
     </div>
   );
 }

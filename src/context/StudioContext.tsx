@@ -55,6 +55,9 @@ import type {
   FrameFilterCategory,
   PotentialCustomer,
   PotentialCustomerStatus,
+  CustomerVisit,
+  VisitStatus,
+  VisitType,
   WhatsAppLead,
 } from '../types';
 
@@ -90,6 +93,17 @@ interface AddLeadInput {
   message: string;
 }
 
+export interface VisitInput {
+  visitDate: string;
+  customerName: string;
+  phone: string;
+  visitType: VisitType;
+  frameDetails: string;
+  remarks: string;
+  amount: number;
+  status: VisitStatus;
+}
+
 interface StudioContextValue {
   // Auth state
   user: User | null;
@@ -111,6 +125,9 @@ interface StudioContextValue {
   potentialCustomers: PotentialCustomer[];
   potentialCustomersLoading: boolean;
 
+  visits: CustomerVisit[];
+  visitsLoading: boolean;
+
   leads: WhatsAppLead[];
   leadsLoading: boolean;
 
@@ -127,6 +144,10 @@ interface StudioContextValue {
   ) => Promise<void>;
   promotePotentialCustomerToToday: (customer: PotentialCustomer) => Promise<void>;
   removePotentialCustomer: (customerId: string) => Promise<void>;
+  addVisit: (input: VisitInput) => Promise<void>;
+  updateVisit: (visitId: string, input: VisitInput) => Promise<void>;
+  cycleVisitStatus: (visitId: string, currentStatus: VisitStatus) => Promise<void>;
+  removeVisit: (visitId: string) => Promise<void>;
   addLead: (input: AddLeadInput) => Promise<void>;
   toggleLeadStatus: (leadId: string, currentStatus: 'Awaiting Reply' | 'Replied') => Promise<void>;
   seedSignatureCatalog: () => Promise<void>;
@@ -173,6 +194,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
 
   const [potentialCustomers, setPotentialCustomers] = useState<PotentialCustomer[]>([]);
   const [potentialCustomersLoading, setPotentialCustomersLoading] = useState(false);
+
+  const [visits, setVisits] = useState<CustomerVisit[]>([]);
+  const [visitsLoading, setVisitsLoading] = useState(false);
 
   const [leads, setLeads] = useState<WhatsAppLead[]>([]);
   const [leadsLoading, setLeadsLoading] = useState(false);
@@ -273,15 +297,18 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     if (!authReady || !isAdmin) {
       setAppointments([]);
       setPotentialCustomers([]);
+      setVisits([]);
       setLeads([]);
       setAppointmentsLoading(false);
       setPotentialCustomersLoading(false);
+      setVisitsLoading(false);
       setLeadsLoading(false);
       return;
     }
 
     setAppointmentsLoading(true);
     setPotentialCustomersLoading(true);
+    setVisitsLoading(true);
     setLeadsLoading(true);
 
     const appointmentsQuery = query(
@@ -292,6 +319,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     const potentialCustomersQuery = query(
       collection(db, 'potentialCustomers'),
       orderBy('appointmentDate', 'asc'),
+      limit(200)
+    );
+    const visitsQuery = query(
+      collection(db, 'visits'),
+      orderBy('createdAt', 'desc'),
       limit(200)
     );
     const leadsQuery = query(
@@ -359,6 +391,46 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       }
     );
 
+    const unsubVisits = onSnapshot(
+      visitsQuery,
+      (snapshot) => {
+        const next: CustomerVisit[] = snapshot.docs.map((docSnap) => {
+          const data = docSnap.data();
+          const rawType = String(data.visitType ?? 'Other');
+          const visitType: VisitType =
+            rawType === 'Lens Change' ||
+            rawType === 'New Frame' ||
+            rawType === 'Repair / Adjustment' ||
+            rawType === 'Eye Exam' ||
+            rawType === 'Contact Lenses'
+              ? rawType
+              : 'Other';
+          const status: VisitStatus =
+            data.status === 'Ready for Pickup' || data.status === 'Delivered'
+              ? data.status
+              : 'In Progress';
+          return {
+            id: docSnap.id,
+            visitDate: String(data.visitDate ?? ''),
+            customerName: String(data.customerName ?? ''),
+            phone: String(data.phone ?? ''),
+            visitType,
+            frameDetails: String(data.frameDetails ?? ''),
+            remarks: String(data.remarks ?? ''),
+            amount: Number(data.amount ?? 0),
+            status,
+            createdAt: timestampToIso(data.createdAt),
+          };
+        });
+        setVisits(next);
+        setVisitsLoading(false);
+      },
+      (error) => {
+        setVisitsLoading(false);
+        handleFirestoreError(error, OperationType.LIST, 'visits');
+      }
+    );
+
     const unsubLeads = onSnapshot(
       leadsQuery,
       (snapshot) => {
@@ -388,6 +460,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     return () => {
       unsubAppts();
       unsubPotential();
+      unsubVisits();
       unsubLeads();
     };
   }, [authReady, isAdmin]);
@@ -656,6 +729,86 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const addVisit = useCallback(async (input: VisitInput) => {
+    const cleanedPhone = sanitizePhone(input.phone);
+    if (!isValidPhone(cleanedPhone)) {
+      throw new Error('Please enter a valid phone number (6–24 digits).');
+    }
+    const visitDate = isValidDateISO(input.visitDate)
+      ? input.visitDate.trim()
+      : getTodayLocalDateISO();
+    const amount = Math.min(FIELD_LIMITS.amount.max, Math.max(0, Number(input.amount) || 0));
+
+    try {
+      await addDoc(collection(db, 'visits'), {
+        visitDate,
+        customerName: clampString(input.customerName, FIELD_LIMITS.customerName.max, 'Walk-In Customer'),
+        phone: cleanedPhone,
+        visitType: input.visitType,
+        frameDetails: clampString(input.frameDetails, FIELD_LIMITS.frameDetails.max),
+        remarks: clampString(input.remarks, FIELD_LIMITS.remarks.max),
+        amount,
+        status: input.status,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, 'visits');
+    }
+  }, []);
+
+  const updateVisit = useCallback(async (visitId: string, input: VisitInput) => {
+    const cleanedPhone = sanitizePhone(input.phone);
+    if (!isValidPhone(cleanedPhone)) {
+      throw new Error('Please enter a valid phone number (6–24 digits).');
+    }
+    const visitDate = isValidDateISO(input.visitDate)
+      ? input.visitDate.trim()
+      : getTodayLocalDateISO();
+    const amount = Math.min(FIELD_LIMITS.amount.max, Math.max(0, Number(input.amount) || 0));
+
+    try {
+      await updateDoc(doc(db, 'visits', visitId), {
+        visitDate,
+        customerName: clampString(input.customerName, FIELD_LIMITS.customerName.max, 'Walk-In Customer'),
+        phone: cleanedPhone,
+        visitType: input.visitType,
+        frameDetails: clampString(input.frameDetails, FIELD_LIMITS.frameDetails.max),
+        remarks: clampString(input.remarks, FIELD_LIMITS.remarks.max),
+        amount,
+        status: input.status,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `visits/${visitId}`);
+    }
+  }, []);
+
+  const cycleVisitStatus = useCallback(async (visitId: string, currentStatus: VisitStatus) => {
+    const nextStatus: VisitStatus =
+      currentStatus === 'In Progress'
+        ? 'Ready for Pickup'
+        : currentStatus === 'Ready for Pickup'
+          ? 'Delivered'
+          : 'In Progress';
+    try {
+      await updateDoc(doc(db, 'visits', visitId), {
+        status: nextStatus,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `visits/${visitId}`);
+    }
+  }, []);
+
+  const removeVisit = useCallback(async (visitId: string) => {
+    try {
+      await deleteDoc(doc(db, 'visits', visitId));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, `visits/${visitId}`);
+    }
+  }, []);
+
   const addLead = useCallback(async (input: AddLeadInput) => {
     try {
       await addDoc(collection(db, 'leads'), {
@@ -769,6 +922,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       appointmentsLoading,
       potentialCustomers,
       potentialCustomersLoading,
+      visits,
+      visitsLoading,
       leads,
       leadsLoading,
       addFrame,
@@ -780,6 +935,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       cyclePotentialCustomerStatus,
       promotePotentialCustomerToToday,
       removePotentialCustomer,
+      addVisit,
+      updateVisit,
+      cycleVisitStatus,
+      removeVisit,
       addLead,
       toggleLeadStatus,
       seedSignatureCatalog,
@@ -800,6 +959,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       appointmentsLoading,
       potentialCustomers,
       potentialCustomersLoading,
+      visits,
+      visitsLoading,
       leads,
       leadsLoading,
       addFrame,
@@ -811,6 +972,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       cyclePotentialCustomerStatus,
       promotePotentialCustomerToToday,
       removePotentialCustomer,
+      addVisit,
+      updateVisit,
+      cycleVisitStatus,
+      removeVisit,
       addLead,
       toggleLeadStatus,
       seedSignatureCatalog,

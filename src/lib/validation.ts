@@ -20,7 +20,22 @@ export const FIELD_LIMITS = {
   service: { min: 1, max: 80 },
   phone: { min: 6, max: 24, pattern: /^[0-9+()\s-]+$/ },
   message: { min: 1, max: 500 },
+  customerName: { min: 1, max: 80 },
+  frameDetails: { min: 0, max: 120 },
+  remarks: { min: 0, max: 500 },
+  amount: { min: 0, max: 500000 },
 } as const;
+
+export const VISIT_TYPES = [
+  'Lens Change',
+  'New Frame',
+  'Repair / Adjustment',
+  'Eye Exam',
+  'Contact Lenses',
+  'Other',
+] as const;
+
+export const VISIT_STATUSES = ['In Progress', 'Ready for Pickup', 'Delivered'] as const;
 
 export const ALLOWED_CATEGORIES: Exclude<FrameFilterCategory, 'all'>[] = [
   'optical',
