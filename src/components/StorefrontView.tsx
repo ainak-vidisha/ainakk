@@ -1,4 +1,4 @@
-import { ArrowUpRight, Calendar, Glasses, MessageCircle, Phone, Star } from 'lucide-react';
+import { ArrowUpRight, Calendar, ChevronDown, Glasses, MessageCircle, Phone, Star } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useStudio } from '../context/StudioContext';
 import {
@@ -16,9 +16,64 @@ import type { EyewearFrame, FrameFilterCategory } from '../types';
 import { BookingModal } from './BookingModal';
 import { EditorialImage } from './EditorialImage';
 import { FrameModal } from './FrameModal';
+import {
+  GoogleLocationAndReviews,
+  type LiveGoogleRatingSummary,
+} from './GoogleLocationAndReviews';
 
 // Toggle to true to show the Collections nav link, CTA, and Signature Frames gallery again.
 const SHOW_COLLECTIONS = false;
+
+const LOCAL_SERVICES = [
+  {
+    eyebrow: 'Prescription Eyewear',
+    title: 'Specs, Glasses & Chashme',
+    body: 'Full-rim, half-rim browline, aviator, rimless, and lightweight beta-titanium frames fitted with accurate power lenses in Vidisha.',
+  },
+  {
+    eyebrow: 'Lens Upgrades',
+    title: 'Zeiss, Crizal & Blue-Cut',
+    body: 'Anti-glare computer glasses, high-index thin lenses, photochromic day-night lenses, and progressive lenses calibrated for clarity.',
+  },
+  {
+    eyebrow: 'Soft & Toric Optics',
+    title: 'Contact Lenses & Trials',
+    body: 'Daily, monthly, astigmatism (toric), and natural-tint contact lenses with hygienic in-studio fitting and guidance.',
+  },
+  {
+    eyebrow: 'Frame Care',
+    title: 'Lens Change & Repairs',
+    body: 'Bring your own frame to Gandhi Chowk for fresh prescription lenses, nose-pad replacement, alignment, and hinge tuning.',
+  },
+] as const;
+
+const LOCAL_FAQS = [
+  {
+    question: 'Where can I buy specs, glasses, or chashme in Vidisha?',
+    answer:
+      'AINAK — The Complete Eyewear Studio is located at Shop No. 1, Gandhi Chowk, Laxmi Complex, Neemtal Chouraha, Swarnkar Colony, Vidisha (MP 464001). We offer everyday optical frames, beta-titanium specs, browline and aviator chashme, and custom prescription eyewear.',
+  },
+  {
+    question: 'Are contact lenses and lens fittings available at AINAK Vidisha?',
+    answer:
+      'Yes. We stock daily, monthly, toric, and cosmetic contact lenses with guided in-studio contact lens trials and fittings tailored to your prescription.',
+  },
+  {
+    question: 'Can I book a digital eye test in Gandhi Chowk, Vidisha?',
+    answer:
+      'Yes. Reserve a 20-minute computerized digital eye exam right here on our website with half-hour slots from 11:30 AM to 9:00 PM, or walk in daily from 10:00 AM to 9:30 PM.',
+  },
+  {
+    question: 'Which lens brands do you fit for power glasses and blue-cut chashme?',
+    answer:
+      'We fit genuine Zeiss and Crizal lenses, single-vision power lenses, blue-cut anti-glare computer glasses, high-index thin lenses, photochromic lenses, and progressive lenses.',
+  },
+  {
+    question: 'Do you replace lenses in my existing frame or repair glasses?',
+    answer:
+      'Yes. Bring your own spectacles to our Laxmi Complex studio for new lens fitting, frame adjustments, nose pads, and quick repairs.',
+  },
+] as const;
 
 const FILTER_OPTIONS: { id: FrameFilterCategory; label: string }[] = [
   { id: 'all', label: 'All Frames' },
@@ -36,6 +91,7 @@ export function StorefrontView() {
   const [inspectedFrame, setInspectedFrame] = useState<EyewearFrame | null>(null);
   const [bookingOpen, setBookingOpen] = useState(false);
   const [bookingService, setBookingService] = useState('Digital Refraction');
+  const [liveRating, setLiveRating] = useState<LiveGoogleRatingSummary | null>(null);
 
   const filteredFrames = useMemo(() => {
     if (activeFilter === 'all') return frames;
@@ -70,10 +126,10 @@ export function StorefrontView() {
                 Eye Exam
               </a>
               <a
-                href="#atelier"
+                href="#visit-us"
                 className="hidden md:inline-block font-label text-label-sm uppercase text-on-surface hover:text-primary transition-colors whitespace-nowrap shrink-0"
               >
-                Vidisha Studio
+                Map &amp; Reviews
               </a>
             </nav>
 
@@ -125,23 +181,33 @@ export function StorefrontView() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             {/* Editorial Copy Column */}
             <div className="lg:col-span-6 flex flex-col items-start gap-4 md:gap-5">
-              <div className="inline-flex items-center gap-2 rounded-full border border-outline-variant bg-surface-container-low px-4 py-1.5">
+              <a
+                href="#reviews"
+                className="inline-flex items-center gap-2 rounded-full border border-outline-variant bg-surface-container-low px-4 py-1.5 hover:border-primary transition-colors"
+              >
                 <Star
                   className="w-3.5 h-3.5 text-accent fill-accent shrink-0"
                   aria-hidden="true"
                 />
                 <span className="font-label text-label-sm uppercase text-on-surface tabular-nums">
-                  5.0 Rated · 81 Vidisha Reviews
+                  {liveRating?.rating !== null && liveRating?.rating !== undefined
+                    ? `${liveRating.rating.toFixed(1)} Google Rated${
+                        liveRating.userRatingCount !== null
+                          ? ` · ${liveRating.userRatingCount} Reviews`
+                          : ''
+                      }`
+                    : 'Google Reviews · Rate Us in Vidisha'}
                 </span>
-              </div>
+              </a>
 
               <h1 className="font-display text-display-xl-mobile sm:text-[52px] sm:leading-[56px] lg:text-display-xl text-on-surface text-balance">
                 Architectural eyewear, <em className="italic text-primary">curated</em> for Vidisha.
               </h1>
 
               <p className="font-headline text-body-lg text-on-surface-variant max-w-prose text-pretty">
-                Beyond ordinary optical shops—AINAK pairs hand-finished Italian acetate and
-                featherweight beta-titanium with precision digital refraction at Gandhi Chowk.
+                Your trusted optical studio in Gandhi Chowk for specs, glasses, chashme,
+                sunglasses, and contact lenses—paired with Zeiss &amp; Crizal optics and digital
+                eye exams.
               </p>
 
               <div className="flex flex-wrap items-center gap-4 pt-2">
@@ -663,6 +729,74 @@ export function StorefrontView() {
             </div>
           </div>
         </section>
+
+        {/* Band 4B: Interactive Google Map, Directions & Live Google Reviews */}
+        <section id="visit-us" className="max-w-7xl mx-auto px-4 md:px-10 py-16 md:py-20">
+          <GoogleLocationAndReviews onRatingLoaded={setLiveRating} />
+        </section>
+
+        {/* Band 4C: Local Eyewear Services & SEO-Friendly FAQs */}
+        <section className="bg-surface-container-low border-t border-outline-variant">
+          <div className="max-w-7xl mx-auto px-4 md:px-10 py-14 md:py-16 flex flex-col gap-12">
+            <div>
+              <div className="mb-8 pb-5 border-b border-outline-variant">
+                <span className="font-label text-label-sm uppercase text-primary block mb-1">
+                  Swarnkar Colony · Neemtal Chouraha · Gandhi Chowk
+                </span>
+                <h2 className="font-display text-display-lg-mobile md:text-display-lg text-on-surface">
+                  Complete Optical Services in Vidisha
+                </h2>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
+                {LOCAL_SERVICES.map((item) => (
+                  <article
+                    key={item.title}
+                    className="bg-surface border border-outline-variant p-6 flex flex-col gap-2"
+                  >
+                    <span className="font-label text-label-sm uppercase text-primary">
+                      {item.eyebrow}
+                    </span>
+                    <h3 className="font-headline text-headline-sm text-on-surface">
+                      {item.title}
+                    </h3>
+                    <p className="font-body text-body-sm text-on-surface-variant text-pretty">
+                      {item.body}
+                    </p>
+                  </article>
+                ))}
+              </div>
+            </div>
+
+            <div className="max-w-4xl">
+              <div className="mb-6">
+                <span className="font-label text-label-sm uppercase text-primary block mb-1">
+                  Common Questions
+                </span>
+                <h2 className="font-display text-headline-lg-mobile md:text-headline-lg text-on-surface">
+                  Frequently Asked Questions
+                </h2>
+              </div>
+
+              <div className="divide-y divide-outline-variant border-y border-outline-variant bg-surface">
+                {LOCAL_FAQS.map((faq) => (
+                  <details key={faq.question} className="group px-5 py-4">
+                    <summary className="flex items-center justify-between gap-4 font-headline text-headline-sm text-on-surface cursor-pointer list-none">
+                      <span>{faq.question}</span>
+                      <ChevronDown
+                        className="w-4 h-4 text-primary shrink-0 transition-transform group-open:rotate-180"
+                        aria-hidden="true"
+                      />
+                    </summary>
+                    <p className="font-body text-body-sm text-on-surface-variant mt-3 text-pretty">
+                      {faq.answer}
+                    </p>
+                  </details>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
       </main>
 
       {/* Band 5: Vidisha Studio Footer (zero admin links for public visitors) */}
@@ -725,9 +859,24 @@ export function StorefrontView() {
             <span className="font-body text-body-sm text-on-surface-variant">
               © 2026 AINAK — The Complete Eyewear Studio, Vidisha.
             </span>
-            <span className="font-label text-label-sm uppercase text-on-surface-variant tabular-nums">
-              5.0 ★ Rated on Justdial &amp; Google
-            </span>
+            <div className="flex flex-wrap items-center gap-4 font-label text-label-sm uppercase text-on-surface-variant">
+              <a
+                href="https://maps.google.com/help/terms_maps/?utm_campaign=gmp_mcp_codeassist_v1_aistudio"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-primary transition-colors"
+              >
+                Google Maps Terms
+              </a>
+              <a
+                href="https://policies.google.com/privacy?utm_campaign=gmp_mcp_codeassist_v1_aistudio"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-primary transition-colors"
+              >
+                Google Privacy
+              </a>
+            </div>
           </div>
         </div>
       </footer>
