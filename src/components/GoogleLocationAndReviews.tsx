@@ -285,6 +285,7 @@ function StudioMapAndPlaceContent({
       })
       .catch((error: unknown) => {
         if (cancelled) return;
+        console.error('Google Places lookup failed:', error);
         lastFetchedKeyRef.current = requestKey;
         inFlightRef.current = null;
         setLoading(false);
